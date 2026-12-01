@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv*/
+venv/
+env/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Raw data & large binaries / models
+00_DU_LIEU/raw/
+*.joblib
+*.zip
+
+# Secrets & local config
+03_GIAO_DIEN/.session_secret
+.env
+.env.*
+*.secret
+
+# OS / IDE / Logs
+.DS_Store
+Thumbs.db
+*.log

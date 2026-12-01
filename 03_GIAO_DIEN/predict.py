@@ -3,19 +3,12 @@ import argparse
 from functools import lru_cache
 from pathlib import Path
 import re
-import sys
 import warnings
 import unicodedata
 
 import joblib
 import pandas as pd
 import sklearn
-
-_TRAIN_DIR = Path(__file__).resolve().parent.parent / '01_TRAIN_MODEL'
-if str(_TRAIN_DIR) not in sys.path:
-    sys.path.insert(0, str(_TRAIN_DIR))
-from preprocessing_v4 import normalize_text as normalize_text_v4  # noqa: E402
-from scripts.negation_feature import add_negation_features  # noqa: E402
 
 BINARY_NAMES = {0: 'Không phát hiện nội dung tiêu cực', 1: 'Có nội dung tiêu cực'}
 OUTPUT = Path(__file__).resolve().parent.parent / '01_TRAIN_MODEL' / 'outputs'
@@ -106,19 +99,15 @@ def predict(model_path, texts, batch_size=512):
     if batch_size < 1:
         raise ValueError('batch_size must be a positive integer.')
     prep_ver = artifact.get('preprocessing_version')
-    exp_id = artifact.get('experiment_id')
-    use_v4 = bool(prep_ver and prep_ver.startswith('textsense_clean_v4'))
-    use_negation = exp_id in {'E3', 'E5a', 'E5b'} or bool(prep_ver and 'negation' in prep_ver)
-    if prep_ver and prep_ver not in {PREPROCESSING_VERSION, 'textsense_clean_v4', 'textsense_clean_v4+negation_window3'}:
+    if prep_ver and prep_ver != PREPROCESSING_VERSION:
         warnings.warn(
             f'Model preprocessing version ({prep_ver}) does not match current ({PREPROCESSING_VERSION}).',
             RuntimeWarning
         )
     model = artifact['pipeline']
     raw_texts = [str(text) if text is not None else '' for text in texts]
-    clean_fn = normalize_text_v4 if use_v4 else normalize_text
-    cleaned = [clean_fn(text) for text in raw_texts]
-    model_inputs = [add_negation_features(c) for c in cleaned] if use_negation else cleaned
+    cleaned = [normalize_text(text) for text in raw_texts]
+    model_inputs = cleaned
     statuses = []
     eligible = []
     for index, value in enumerate(cleaned):
