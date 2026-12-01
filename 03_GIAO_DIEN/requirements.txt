@@ -1,0 +1,3 @@
+-r ../01_TRAIN_MODEL/requirements.txt
+openpyxl>=3.1,<4
+pyodbc>=5.2,<6
