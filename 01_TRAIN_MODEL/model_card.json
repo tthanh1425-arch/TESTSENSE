@@ -1,0 +1,398 @@
+{
+  "model_name": "Logistic Regression L1",
+  "model_version": "1.0.0-gd6-locked",
+  "task": "Binary classification of English tweets for race/gender hate or offensive content",
+  "model_type": "scikit-learn Pipeline (TfidfVectorizer + LogisticRegression L1)",
+  "intended_use": "Local Web Application (TextSense) decision-support tool to flag potentially racist or sexist English tweets for human moderator review. Not intended for automated censorship or punishment.",
+  "out_of_scope_use": "Automated content removal/account banning without human review; non-English languages; legal/forensic determinations; hate speech categories outside race/gender scope (e.g., religion, disability, sexual orientation, political affiliation).",
+  "training_dataset": "HateXplain (Twitter subset, non-Gab, binary race/gender scope, deduplicated)",
+  "training_dataset_size": {
+    "total_clean": 7139,
+    "train": 4997,
+    "validation": 1071,
+    "test": 1071,
+    "train_positive": 971,
+    "train_negative": 4026
+  },
+  "validation_metrics": {
+    "Accuracy": 0.8151,
+    "Precision": 0.516,
+    "Recall": 0.774,
+    "F1": 0.6192,
+    "F2": 0.7037,
+    "PR-AUC": 0.6122,
+    "ROC-AUC": 0.8583,
+    "Specificity": 0.825,
+    "Balanced Accuracy": 0.7995,
+    "TN": 712,
+    "FP": 151,
+    "FN": 47,
+    "TP": 161
+  },
+  "test_metrics": {
+    "Accuracy": 0.8217,
+    "Precision": 0.5266,
+    "Recall": 0.8077,
+    "F1": 0.6376,
+    "F2": 0.7298,
+    "PR-AUC": 0.6132,
+    "ROC-AUC": 0.8732,
+    "Specificity": 0.825,
+    "Balanced Accuracy": 0.8164,
+    "TN": 712,
+    "FP": 151,
+    "FN": 40,
+    "TP": 168
+  },
+  "bootstrap_confidence_intervals": {
+    "method": "Stratified percentile bootstrap (10,000 iterations, SEED=42) on locked Test predictions",
+    "hatexplain_test": [
+      {
+        "Metric": "Precision",
+        "Point Estimate": 0.5266,
+        "CI 95% Lower": 0.4884,
+        "CI 95% Upper": 0.5672,
+        "Undefined count": 0
+      },
+      {
+        "Metric": "Recall",
+        "Point Estimate": 0.8077,
+        "CI 95% Lower": 0.7548,
+        "CI 95% Upper": 0.8606,
+        "Undefined count": 0
+      },
+      {
+        "Metric": "F1",
+        "Point Estimate": 0.6376,
+        "CI 95% Lower": 0.5988,
+        "CI 95% Upper": 0.6766,
+        "Undefined count": 0
+      },
+      {
+        "Metric": "F2",
+        "Point Estimate": 0.7298,
+        "CI 95% Lower": 0.6858,
+        "CI 95% Upper": 0.7725,
+        "Undefined count": 0
+      },
+      {
+        "Metric": "PR-AUC",
+        "Point Estimate": 0.6132,
+        "CI 95% Lower": 0.5525,
+        "CI 95% Upper": 0.6818,
+        "Undefined count": 0
+      },
+      {
+        "Metric": "ROC-AUC",
+        "Point Estimate": 0.8732,
+        "CI 95% Lower": 0.8466,
+        "CI 95% Upper": 0.8987,
+        "Undefined count": 0
+      },
+      {
+        "Metric": "Specificity",
+        "Point Estimate": 0.825,
+        "CI 95% Lower": 0.7995,
+        "CI 95% Upper": 0.8494,
+        "Undefined count": 0
+      },
+      {
+        "Metric": "Balanced Accuracy",
+        "Point Estimate": 0.8164,
+        "CI 95% Lower": 0.7863,
+        "CI 95% Upper": 0.8454,
+        "Undefined count": 0
+      }
+    ],
+    "mlma_english": [
+      {
+        "Metric": "Precision",
+        "Point Estimate": 0.907,
+        "CI 95% Lower": 0.8945,
+        "CI 95% Upper": 0.9192,
+        "Undefined count": 0
+      },
+      {
+        "Metric": "Recall",
+        "Point Estimate": 0.2961,
+        "CI 95% Lower": 0.2833,
+        "CI 95% Upper": 0.3088,
+        "Undefined count": 0
+      },
+      {
+        "Metric": "F1",
+        "Point Estimate": 0.4464,
+        "CI 95% Lower": 0.4311,
+        "CI 95% Upper": 0.4613,
+        "Undefined count": 0
+      },
+      {
+        "Metric": "F2",
+        "Point Estimate": 0.3422,
+        "CI 95% Lower": 0.3283,
+        "CI 95% Upper": 0.3558,
+        "Undefined count": 0
+      },
+      {
+        "Metric": "PR-AUC",
+        "Point Estimate": 0.9013,
+        "CI 95% Lower": 0.8937,
+        "CI 95% Upper": 0.9088,
+        "Undefined count": 0
+      },
+      {
+        "Metric": "ROC-AUC",
+        "Point Estimate": 0.5532,
+        "CI 95% Lower": 0.5298,
+        "CI 95% Upper": 0.5765,
+        "Undefined count": 0
+      },
+      {
+        "Metric": "Specificity",
+        "Point Estimate": 0.7682,
+        "CI 95% Lower": 0.7357,
+        "CI 95% Upper": 0.8006,
+        "Undefined count": 0
+      },
+      {
+        "Metric": "Balanced Accuracy",
+        "Point Estimate": 0.5321,
+        "CI 95% Lower": 0.5146,
+        "CI 95% Upper": 0.5494,
+        "Undefined count": 0
+      }
+    ]
+  },
+  "subgroup_evaluation": {
+    "scope_note": "Evaluated on HateXplain Test positive samples by annotated target type (race/gender/both). Precision is not compared across subgroups because negative tweets have type=none.",
+    "hatexplain_test_subgroups": [
+      {
+        "Nhom": "race",
+        "So mau duong": 114,
+        "TP": 86,
+        "FN": 28,
+        "Recall": 0.7544,
+        "FNR": 0.2456,
+        "Recall CI95 Lower": 0.6754,
+        "Recall CI95 Upper": 0.8333
+      },
+      {
+        "Nhom": "gender",
+        "So mau duong": 82,
+        "TP": 70,
+        "FN": 12,
+        "Recall": 0.8537,
+        "FNR": 0.1463,
+        "Recall CI95 Lower": 0.7683,
+        "Recall CI95 Upper": 0.9268
+      },
+      {
+        "Nhom": "both",
+        "So mau duong": 12,
+        "TP": 12,
+        "FN": 0,
+        "Recall": 1.0,
+        "FNR": 0.0,
+        "Recall CI95 Lower": 1.0,
+        "Recall CI95 Upper": 1.0
+      }
+    ]
+  },
+  "external_evaluation": {
+    "dataset": "MLMA English (en_dataset_with_stop_words.csv, Ousidhoum et al. 2019)",
+    "label_mapping": "Exact sentiment == \"normal\" -> 0; all other 47 hostility combinations -> 1",
+    "taxonomy_difference_note": "MLMA uses a broader hostility taxonomy (offensive, hateful, abusive, disrespectful, fearful) and includes disability, religion, origin, sexual_orientation, and other targets; positive rate is ~88.3% vs 19.43% in HateXplain, so metrics are not directly equivalent.",
+    "samples_raw": 5647,
+    "samples_evaluated": 5588,
+    "cross_dataset_overlap_removed": 6,
+    "intra_dataset_duplicates_removed": 53,
+    "metrics": {
+      "Accuracy": 0.3508,
+      "Precision": 0.907,
+      "Recall": 0.2961,
+      "F1": 0.4464,
+      "F2": 0.3422,
+      "PR-AUC": 0.9013,
+      "ROC-AUC": 0.5532,
+      "Specificity": 0.7682,
+      "Balanced Accuracy": 0.5321,
+      "TN": 497,
+      "FP": 150,
+      "FN": 3478,
+      "TP": 1463
+    },
+    "descriptive_by_target": [
+      {
+        "target": "origin",
+        "so_mau_duong": 2141,
+        "TP": 825,
+        "Recall": 0.3853
+      },
+      {
+        "target": "disability",
+        "so_mau_duong": 997,
+        "TP": 206,
+        "Recall": 0.2066
+      },
+      {
+        "target": "other",
+        "so_mau_duong": 693,
+        "TP": 148,
+        "Recall": 0.2136
+      },
+      {
+        "target": "gender",
+        "so_mau_duong": 576,
+        "TP": 179,
+        "Recall": 0.3108
+      },
+      {
+        "target": "sexual_orientation",
+        "so_mau_duong": 472,
+        "TP": 82,
+        "Recall": 0.1737
+      },
+      {
+        "target": "religion",
+        "so_mau_duong": 62,
+        "TP": 23,
+        "Recall": 0.371
+      }
+    ],
+    "descriptive_by_directness": [
+      {
+        "directness": "direct",
+        "so_mau_duong": 525,
+        "TP": 187,
+        "Recall": 0.3562
+      },
+      {
+        "directness": "indirect",
+        "so_mau_duong": 4416,
+        "TP": 1276,
+        "Recall": 0.2889
+      }
+    ]
+  },
+  "preprocessing": {
+    "source_of_truth": "03_GIAO_DIEN/predict.py::normalize_text",
+    "version": "textsense_clean_v3_context",
+    "steps": [
+      "Unicode NFKC normalization",
+      "Emoji to English description via Python stdlib unicodedata.name()",
+      "Remove RT @handle prefix and URLs",
+      "Normalize @mention to <user> and preserve existing <user>",
+      "Strip # from hashtags while keeping keyword text",
+      "Lowercase (casefold) and expand English negation contractions",
+      "Preserve negation words (no, not, nor, never, neither)",
+      "Remove non-word punctuation, collapse 3+ elongated characters (sooo -> so), normalize spaces"
+    ]
+  },
+  "feature_extraction": {
+    "vectorizer": "TfidfVectorizer",
+    "ngram_range": [
+      1,
+      2
+    ],
+    "max_features": 10000,
+    "min_df": 2,
+    "sublinear_tf": true,
+    "token_pattern": "<user>|[a-z0-9]+"
+  },
+  "model_parameters": {
+    "estimator": "LogisticRegression",
+    "penalty": "L1 (l1_ratio=1.0)",
+    "solver": "liblinear",
+    "C": 2.0,
+    "balance_method_selected_by_cv": "Khong can bang",
+    "random_state": 42
+  },
+  "decision_threshold": {
+    "value": 0.18811216011696025,
+    "rounded": 0.1881,
+    "score_type": "predict_proba",
+    "selection_method": "Maximized F1 on HateXplain Validation set (GĐ5); locked before opening Test",
+    "probability_calibration_status": "Uncalibrated (raw logistic regression probabilities; calibration not formally tested)"
+  },
+  "class_mapping": {
+    "0": "Normal",
+    "1": "Hate/Offensive"
+  },
+  "artifact_path": "01_TRAIN_MODEL/outputs/best_model.joblib",
+  "artifact_sha256": "fdfe4c2e33913b1e4eaed452755ada71624d49575bd60ba87c8f6c0aa2aa487f",
+  "test_dataset_hash": "d51585762287327aeadb4b9bb63c43001af7a35f2e9c4dd25ac7903bb138859a",
+  "python_version": "3.12.10",
+  "sklearn_version": "1.9.1",
+  "training_date": "2026-12-02",
+  "limitations": [
+    "Trained only on English HateXplain tweets narrowed to race/gender targets; does not cover all hate speech types.",
+    "HateXplain post_tokens were pre-lowercased and punctuation-stripped, so uppercase/exclamation cues were unavailable during training.",
+    "28 _nf_N MTurk HIT ID records lacked explicit platform metadata (retained per non-_gab filter rule).",
+    "Decision threshold (0.1881) was tuned on Validation and may exhibit mild optimism relative to unseen distributions.",
+    "Subgroup \"both\" has only 12 positive samples in Test, resulting in a wide bootstrap confidence interval.",
+    "Probabilities have not been formally calibrated; output scores should be treated as relative risk indicators."
+  ],
+  "ethical_considerations": "TextSense is strictly a human-in-the-loop moderation aid. Predictions are probabilistic references and must never be used to automatically censor, penalize, or ban users. False positives on reclaimed language, counter-speech, or social discussions may disproportionately affect minority discourse if used without human judgment.",
+  "known_failure_modes": {
+    "false_positive_total_test": 151,
+    "false_positive_breakdown": [
+      {
+        "nguyen_nhan_FP": "Co tu nhay cam nhung khong cong kich",
+        "so_luong": 107,
+        "ty_le_pct": 70.86
+      },
+      {
+        "nguyen_nhan_FP": "Tu khoa race/gender thao luan xa hoi",
+        "so_luong": 19,
+        "ty_le_pct": 12.58
+      },
+      {
+        "nguyen_nhan_FP": "Ngu canh phu dinh",
+        "so_luong": 12,
+        "ty_le_pct": 7.95
+      },
+      {
+        "nguyen_nhan_FP": "Nguyen nhan khac",
+        "so_luong": 11,
+        "ty_le_pct": 7.28
+      },
+      {
+        "nguyen_nhan_FP": "Ngu canh trich dan / tuong thuat",
+        "so_luong": 2,
+        "ty_le_pct": 1.32
+      }
+    ],
+    "false_negative_total_test": 40,
+    "false_negative_breakdown": [
+      {
+        "nguyen_nhan_FN": "Co tu nhay cam nhung xac suat duoi nguong (ngu canh/long)",
+        "so_luong": 19,
+        "ty_le_pct": 47.5
+      },
+      {
+        "nguyen_nhan_FN": "Tweet rat ngan / thieu ngu canh",
+        "so_luong": 8,
+        "ty_le_pct": 20.0
+      },
+      {
+        "nguyen_nhan_FN": "Ngon ngu gian tiep / khong tu khoa ro rang",
+        "so_luong": 5,
+        "ty_le_pct": 12.5
+      },
+      {
+        "nguyen_nhan_FN": "Ngon ngu long / viet tat / mia mai",
+        "so_luong": 4,
+        "ty_le_pct": 10.0
+      },
+      {
+        "nguyen_nhan_FN": "Cong kich gian tiep nham nhom race/gender",
+        "so_luong": 4,
+        "ty_le_pct": 10.0
+      }
+    ]
+  },
+  "citation_and_data_provenance": [
+    "Mathew et al. (2021). HateXplain: A Benchmark Dataset for Explainable Hate Speech Detection. AAAI 2021.",
+    "Ousidhoum et al. (2019). Multilingual and Multi-Aspect Hate Speech Analysis (MLMA). EMNLP 2019."
+  ]
+}
