@@ -14,6 +14,34 @@ BINARY_NAMES = {0: 'Không phát hiện nội dung tiêu cực', 1: 'Có nội d
 OUTPUT = Path(__file__).resolve().parent.parent / '01_TRAIN_MODEL' / 'outputs'
 RETWEET_PREFIX_RE = re.compile(r'^\s*rt\s+@[\w_]+\s*:?[ \t]*', flags=re.I)
 URL_RE = re.compile(r'(?:https?://|www\.)\S+', flags=re.I)
+USER_TOKEN_RE = re.compile(r'<\s*user\s*>', flags=re.I)
+MENTION_RE = re.compile(r'@[\w_]+')
+HASHTAG_RE = re.compile(r'#(\w+)')
+ELONGATED_RE = re.compile(r'([a-z])\1{2,}')
+_USER_PLACEHOLDER = ' tsusertoken '
+
+
+def _is_emoji_char(ch: str) -> bool:
+    cp = ord(ch)
+    return (
+        0x1F300 <= cp <= 0x1FAFF
+        or 0x2600 <= cp <= 0x27BF
+        or 0x1F1E0 <= cp <= 0x1F1FF
+        or 0x2300 <= cp <= 0x23FF
+    )
+
+
+def _replace_emojis(text: str) -> str:
+    """Chuyển ký tự emoji Unicode sang tên mô tả tiếng Anh bằng unicodedata (stdlib)."""
+    out = []
+    for ch in text:
+        if _is_emoji_char(ch):
+            name = unicodedata.name(ch, '')
+            if name:
+                out.append(f' {name.lower()} ')
+        else:
+            out.append(ch)
+    return ''.join(out)
 
 
 # Chuẩn hóa phủ định trước khi xóa dấu câu; nguồn CSV có cả "wasnt" và "was not".
@@ -44,7 +72,12 @@ _CONTRACTIONS_RE = re.compile(
 
 
 def normalize_text(value) -> str:
-    """NFKC, RT/URL, contractions, lowercase, tách dấu câu và khoảng trắng.
+    """Chuẩn hóa văn bản thống nhất cho TextSense (Single Source of Truth).
+
+    Các bước: NFKC, emoji -> từ mô tả (unicodedata), bỏ RT/URL, chuẩn hóa @mention
+    và giữ nguyên <user>, bỏ # của hashtag (giữ từ), chữ thường, mở rộng từ viết tắt
+    phủ định (giữ no/not/nor/never/neither), bỏ dấu câu, rút gọn chữ kéo dài (sooo -> so),
+    chuẩn hóa khoảng trắng.
 
     Idempotent: normalize_text(normalize_text(x)) == normalize_text(x).
     PHẢI đồng bộ chính xác giữa notebook và 03_GIAO_DIEN/predict.py.
@@ -52,12 +85,18 @@ def normalize_text(value) -> str:
     if value is None or pd.isna(value):
         return ''
     value = unicodedata.normalize('NFKC', str(value)).replace('’', "'")
+    value = _replace_emojis(value)
     value = RETWEET_PREFIX_RE.sub(' ', value)
     value = URL_RE.sub(' ', value)
+    value = USER_TOKEN_RE.sub(_USER_PLACEHOLDER, value)
+    value = MENTION_RE.sub(_USER_PLACEHOLDER, value)
+    value = HASHTAG_RE.sub(r' \1 ', value)
     value = value.casefold()
     value = _CONTRACTIONS_RE.sub(lambda m: _CONTRACTIONS[m.group(0)], value)
     value = re.sub(r'[^\w\s]', ' ', value, flags=re.UNICODE)
     value = value.replace('_', ' ')
+    value = ELONGATED_RE.sub(r'\1', value)
+    value = re.sub(r'\btsusertoken\b', '<user>', value)
     return ' '.join(value.split())
 
 
