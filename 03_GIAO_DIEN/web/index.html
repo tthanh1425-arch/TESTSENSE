@@ -13,7 +13,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap"
     rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261126v1920">
+  <link rel="stylesheet" href="style.css?v=20261202v2">
   <script src="csv_viewer.js?v=20261118v316" defer></script>
   <script src="app.js?v=20261126v1400" defer></script>
 </head>
@@ -174,7 +174,7 @@
                 </div>
                 <p id="result-detail" class="intro"></p>
                 <p id="result-sentence-summary" class="result-sentence-summary" hidden></p>
-                <p id="result-disclaimer" class="result-disclaimer" style="margin-top:8px;font-size:0.85rem;opacity:0.85;">TextSense là công cụ hỗ trợ phát hiện nội dung có khả năng mang tính phân biệt chủng tộc hoặc giới tính. Xác suất dự đoán chưa được hiệu chuẩn và chỉ mang tính tham khảo hỗ trợ kiểm duyệt, không thay thế đánh giá của con người.</p>
+                <p id="result-disclaimer" class="result-disclaimer">TextSense là công cụ hỗ trợ phát hiện nội dung có khả năng mang tính phân biệt chủng tộc hoặc giới tính. Xác suất dự đoán chưa được hiệu chuẩn và chỉ mang tính tham khảo hỗ trợ kiểm duyệt, không thay thế đánh giá của con người.</p>
               </div>
 
               <p id="history-warning" class="history-warning" role="status" hidden>
@@ -188,14 +188,14 @@
 
               <section id="result-explanation" class="sentence-breakdown" hidden aria-labelledby="expl-title">
                 <h4 id="expl-title">Giải thích đóng góp từ/cụm từ (Logistic Regression L1)</h4>
-                <p id="expl-notice" class="intro" style="font-size:0.85rem;margin-bottom:8px;"></p>
-                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;">
+                <p id="expl-notice" class="intro expl-notice"></p>
+                <div class="expl-grid">
                   <div>
-                    <strong style="color:var(--danger,#c62828);">Đẩy về phía Phản cảm (Nhãn 1)</strong>
+                    <strong class="expl-heading-hate">Đẩy về phía Phản cảm (Nhãn 1)</strong>
                     <ul id="expl-hate-terms" class="info-list"></ul>
                   </div>
                   <div>
-                    <strong style="color:var(--success,#2e7d32);">Đẩy về phía Bình thường (Nhãn 0)</strong>
+                    <strong class="expl-heading-nonhate">Đẩy về phía Bình thường (Nhãn 0)</strong>
                     <ul id="expl-nonhate-terms" class="info-list"></ul>
                   </div>
                 </div>
@@ -603,7 +603,7 @@
                 <div class="ratio-track"><span id="dash-nonnegative-bar" class="ratio-fill nonnegative"></span></div>
               </div>
               <p class="ratio-insight" id="dash-insight">—</p>
-              <div id="dash-type-wrap" hidden style="margin-top:14px;">
+              <div id="dash-type-wrap" class="dash-type-wrap" hidden>
                 <h4 class="card-title">Phân loại loại nội dung (Nhãn 1)</h4>
                 <div id="dash-type-bars" class="insight-bars"></div>
               </div>
@@ -706,7 +706,7 @@
             <p class="card-note">Đối chiếu <strong>Nhãn dự đoán</strong> của TextSense với <strong>Nhãn tham
                 chiếu</strong> có sẵn trong tệp tải lên (ánh xạ nhãn gốc -1 → 1; 0 và +1 → 0).</p>
             <div id="ref-eval-metrics" class="kpi-strip"></div>
-            <div class="stats-two-col" style="margin-top:16px">
+            <div class="stats-two-col mt-16">
               <div>
                 <h4 class="card-title">Phân bố nhãn tham chiếu gốc</h4>
                 <div id="dash-original-bars" class="insight-bars"></div>
@@ -754,7 +754,7 @@
           <div id="mi-type-model" class="info-list">Đang tải thông tin mô hình phân loại loại nội dung…</div>
         </article>
 
-        <article class="surface" style="grid-column: 1 / -1;">
+        <article class="surface surface-full">
           <h3>Bảng so sánh các mô hình trên Validation (đọc từ <code>model_card.json</code>)</h3>
           <div class="table-wrap">
             <table class="data-table">
@@ -783,12 +783,12 @@
           </ul>
         </article>
 
-        <article class="surface" style="grid-column: 1 / -1;">
+        <article class="surface surface-full">
           <h3>Giới hạn mô hình &amp; Lưu ý kiểm duyệt</h3>
           <ul id="mi-limitations" class="info-list">
             <li>Đang tải danh sách giới hạn…</li>
           </ul>
-          <p id="mi-ethics" class="intro" style="margin-top: 10px;"></p>
+          <p id="mi-ethics" class="intro mi-ethics-note"></p>
         </article>
       </div>
     </section>

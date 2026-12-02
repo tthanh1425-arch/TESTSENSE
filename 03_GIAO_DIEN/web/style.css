@@ -2028,8 +2028,58 @@ dialog input[type="password"] {
   gap: 14px;
 }
 
-.model-limits-card {
+.model-info-grid > * {
+  min-width: 0;
+}
+
+.model-limits-card,
+.surface-full {
   grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.expl-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.expl-notice {
+  font-size: 0.85rem;
+  margin-bottom: 8px;
+}
+
+.expl-heading-hate {
+  color: var(--danger, #c62828);
+}
+
+.expl-heading-nonhate {
+  color: var(--success, #2e7d32);
+}
+
+.result-disclaimer {
+  margin-top: 8px;
+  font-size: 0.85rem;
+  opacity: 0.85;
+}
+
+.result-content-type {
+  margin: 6px 0 4px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--danger, #c62828);
+}
+
+.dash-type-wrap {
+  margin-top: 14px;
+}
+
+.mi-ethics-note {
+  margin-top: 10px;
+}
+
+.mt-16 {
+  margin-top: 16px;
 }
 
 .info-list {
