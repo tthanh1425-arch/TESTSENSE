@@ -272,7 +272,28 @@
         "TP": 1276,
         "Recall": 0.2889
       }
-    ]
+    ],
+    "subset_origin_gender_normal": {
+      "description": "MLMA English subset restricted to target in {origin, gender} plus sentiment == normal (reusing exact 5,588 deduplicated set)",
+      "samples_evaluated": 3364,
+      "n_positive": 2717,
+      "n_negative": 647,
+      "metrics": {
+        "Accuracy": 0.4462,
+        "Precision": 0.87,
+        "Recall": 0.3695,
+        "F1": 0.5187,
+        "F2": 0.4176,
+        "PR-AUC": 0.8553,
+        "ROC-AUC": 0.5739,
+        "Specificity": 0.7682,
+        "Balanced Accuracy": 0.5688,
+        "TN": 497,
+        "FP": 150,
+        "FN": 1713,
+        "TP": 1004
+      }
+    }
   },
   "preprocessing": {
     "source_of_truth": "03_GIAO_DIEN/predict.py::normalize_text",
@@ -394,5 +415,219 @@
   "citation_and_data_provenance": [
     "Mathew et al. (2021). HateXplain: A Benchmark Dataset for Explainable Hate Speech Detection. AAAI 2021.",
     "Ousidhoum et al. (2019). Multilingual and Multi-Aspect Hate Speech Analysis (MLMA). EMNLP 2019."
-  ]
+  ],
+  "model_comparison_validation": [
+    {
+      "model": "Logistic Regression L1 (Tuned, locked)",
+      "group": "selected",
+      "balance": "RandomOverSampler",
+      "F1": 0.6192,
+      "Precision": 0.516,
+      "Recall": 0.774,
+      "PR-AUC": 0.6122,
+      "ROC-AUC": 0.8583,
+      "note": "Mô hình chính thức (C=2.0, threshold=0.1881)"
+    },
+    {
+      "model": "Logistic Regression L1",
+      "group": "main",
+      "balance": "RandomOverSampler",
+      "F1": 0.5963,
+      "Precision": 0.5236,
+      "Recall": 0.6923,
+      "PR-AUC": 0.6052,
+      "ROC-AUC": 0.8517,
+      "note": "Baseline GĐ4"
+    },
+    {
+      "model": "Logistic Regression L2",
+      "group": "main",
+      "balance": "RandomOverSampler",
+      "F1": 0.5945,
+      "Precision": 0.5708,
+      "Recall": 0.6202,
+      "PR-AUC": 0.6158,
+      "ROC-AUC": 0.8492,
+      "note": "Baseline GĐ4"
+    },
+    {
+      "model": "Decision Tree",
+      "group": "main",
+      "balance": "RandomOverSampler",
+      "F1": 0.5908,
+      "Precision": 0.5951,
+      "Recall": 0.5865,
+      "PR-AUC": 0.5039,
+      "ROC-AUC": 0.7654,
+      "note": "Baseline GĐ4"
+    },
+    {
+      "model": "Logistic Regression L2 (đối chứng)",
+      "group": "main",
+      "balance": "class_weight='balanced'",
+      "F1": 0.5835,
+      "Precision": 0.5436,
+      "Recall": 0.6298,
+      "PR-AUC": 0.615,
+      "ROC-AUC": 0.8526,
+      "note": "Đối chứng cân bằng"
+    },
+    {
+      "model": "Ridge Classifier",
+      "group": "main",
+      "balance": "RandomOverSampler",
+      "F1": 0.5817,
+      "Precision": 0.5817,
+      "Recall": 0.5817,
+      "PR-AUC": 0.5875,
+      "ROC-AUC": 0.8219,
+      "note": "Bổ sung so sánh chính (Validation)"
+    },
+    {
+      "model": "LinearSVC",
+      "group": "main",
+      "balance": "RandomOverSampler",
+      "F1": 0.5764,
+      "Precision": 0.5909,
+      "Recall": 0.5625,
+      "PR-AUC": 0.593,
+      "ROC-AUC": 0.8165,
+      "note": "Baseline GĐ4"
+    },
+    {
+      "model": "BiLSTM (PyTorch CPU)",
+      "group": "main",
+      "balance": "RandomOverSampler",
+      "F1": 0.5499,
+      "Precision": 0.452,
+      "Recall": 0.7019,
+      "PR-AUC": 0.5752,
+      "ROC-AUC": 0.8183,
+      "note": "Deep Learning CPU"
+    },
+    {
+      "model": "SVC (RBF)",
+      "group": "main",
+      "balance": "RandomOverSampler",
+      "F1": 0.5455,
+      "Precision": 0.7377,
+      "Recall": 0.4327,
+      "PR-AUC": 0.6204,
+      "ROC-AUC": 0.843,
+      "note": "PR-AUC cao nhất baseline"
+    },
+    {
+      "model": "ANN / MLP (64-32)",
+      "group": "main",
+      "balance": "RandomOverSampler",
+      "F1": 0.5435,
+      "Precision": 0.625,
+      "Recall": 0.4808,
+      "PR-AUC": 0.5834,
+      "ROC-AUC": 0.8173,
+      "note": "Baseline GĐ4"
+    },
+    {
+      "model": "Random Forest",
+      "group": "main",
+      "balance": "RandomOverSampler",
+      "F1": 0.5403,
+      "Precision": 0.494,
+      "Recall": 0.5962,
+      "PR-AUC": 0.5788,
+      "ROC-AUC": 0.8292,
+      "note": "Baseline GĐ4"
+    },
+    {
+      "model": "BiGRU (PyTorch CPU)",
+      "group": "main",
+      "balance": "RandomOverSampler",
+      "F1": 0.5366,
+      "Precision": 0.44,
+      "Recall": 0.6875,
+      "PR-AUC": 0.5653,
+      "ROC-AUC": 0.8114,
+      "note": "Deep Learning CPU"
+    },
+    {
+      "model": "Perceptron",
+      "group": "main",
+      "balance": "RandomOverSampler",
+      "F1": 0.53,
+      "Precision": 0.5521,
+      "Recall": 0.5096,
+      "PR-AUC": 0.5429,
+      "ROC-AUC": 0.7784,
+      "note": "Baseline GĐ4"
+    },
+    {
+      "model": "ComplementNB (Điểm cộng)",
+      "group": "bonus",
+      "balance": "RandomOverSampler",
+      "F1": 0.5368,
+      "Precision": 0.4345,
+      "Recall": 0.7019,
+      "PR-AUC": 0.5605,
+      "ROC-AUC": 0.8171,
+      "note": "Mô hình ngoài chương trình — Validation only"
+    },
+    {
+      "model": "HistGradientBoosting + SVD-150 (Điểm cộng)",
+      "group": "bonus",
+      "balance": "RandomOverSampler",
+      "F1": 0.4238,
+      "Precision": 0.6809,
+      "Recall": 0.3077,
+      "PR-AUC": 0.546,
+      "ROC-AUC": 0.8145,
+      "note": "TruncatedSVD(150) dense float32 — Validation only"
+    }
+  ],
+  "content_type_model": {
+    "selected_model": "LogisticRegression_L2_balanced",
+    "classes": [
+      "both",
+      "gender",
+      "race"
+    ],
+    "train_samples": 971,
+    "train_distribution": {
+      "race": 530,
+      "gender": 384,
+      "both": 57
+    },
+    "val_candidates": [
+      {
+        "model": "LogisticRegression_L2_balanced",
+        "val_macro_f1": 0.7643,
+        "val_weighted_f1": 0.8645,
+        "val_accuracy": 0.8654
+      },
+      {
+        "model": "LogisticRegression_L2_C1",
+        "val_macro_f1": 0.7574,
+        "val_weighted_f1": 0.8549,
+        "val_accuracy": 0.8558
+      },
+      {
+        "model": "LinearSVC_balanced",
+        "val_macro_f1": 0.7261,
+        "val_weighted_f1": 0.8607,
+        "val_accuracy": 0.8654
+      }
+    ],
+    "validation_metrics": {
+      "samples": 208,
+      "accuracy": 0.8654,
+      "macro_f1": 0.7643,
+      "weighted_f1": 0.8645
+    },
+    "test_metrics": {
+      "samples": 208,
+      "accuracy": 0.8606,
+      "macro_f1": 0.7766,
+      "weighted_f1": 0.8601
+    },
+    "artifact_sha256": "8ae6df43091ef98f9f793e504caf713dedc4db37524ceddf8bccae182a88d1e9"
+  }
 }

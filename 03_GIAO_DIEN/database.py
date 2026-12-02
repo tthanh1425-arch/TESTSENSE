@@ -344,13 +344,22 @@ def get_user_by_id(user_id: int) -> dict[str, Any] | None:
         pyodbc = _get_pyodbc()
         with pyodbc.connect(connection_string, timeout=5) as conn:
             cursor = conn.cursor()
-            row = cursor.execute(
-                "SELECT TOP (1) UserID, Username, DisplayName FROM dbo.Users WHERE UserID = ?",
-                (int(user_id),),
-            ).fetchone()
+            has_email = cursor.execute(
+                "SELECT CASE WHEN COL_LENGTH(N'dbo.Users', N'Email') IS NOT NULL THEN 1 ELSE 0 END"
+            ).fetchone()[0] == 1
+            if has_email:
+                row = cursor.execute(
+                    "SELECT TOP (1) UserID, Username, DisplayName, Email FROM dbo.Users WHERE UserID = ?",
+                    (int(user_id),),
+                ).fetchone()
+            else:
+                row = cursor.execute(
+                    "SELECT TOP (1) UserID, Username, DisplayName, NULL AS Email FROM dbo.Users WHERE UserID = ?",
+                    (int(user_id),),
+                ).fetchone()
             if not row:
                 return None
-            return {'user_id': int(row[0]), 'username': row[1], 'display_name': row[2]}
+            return {'user_id': int(row[0]), 'username': row[1], 'display_name': row[2], 'email': row[3]}
     except Exception:
         return None
 
@@ -535,7 +544,7 @@ def record_user_feedback(source_name: str, model_prediction: str,
 
 def list_user_feedback(status_filter: str = '', reason_filter: str = '',
                        search: str = '', page: int = 1, page_size: int = 20,
-                       user_id: int | None = None) -> dict[str, Any]:
+                       user_id: int | None = None, all_users: bool = False) -> dict[str, Any]:
     """List user feedback records with pagination, filtering, and status summary."""
     connection_string = sql_server_connection_string()
     if not connection_string:
@@ -551,7 +560,7 @@ def list_user_feedback(status_filter: str = '', reason_filter: str = '',
             has_uid = _table_has_user_id(cursor, 'dbo.UserFeedback')
             where_clauses = []
             params: list[Any] = []
-            if has_uid:
+            if has_uid and not all_users:
                 if user_id is not None:
                     where_clauses.append('UserID = ?')
                     params.append(int(user_id))
@@ -577,7 +586,7 @@ def list_user_feedback(status_filter: str = '', reason_filter: str = '',
             if extended:
                 cnt_where = ''
                 cnt_params: list[Any] = []
-                if has_uid:
+                if has_uid and not all_users:
                     if user_id is not None:
                         cnt_where = 'WHERE UserID = ?'
                         cnt_params.append(int(user_id))
@@ -642,8 +651,13 @@ def list_user_feedback(status_filter: str = '', reason_filter: str = '',
         return {'available': False, 'error': _sanitize_sql_error(exc), 'items': [], 'total': 0, 'counts': {}}
 
 
-def update_feedback_status(feedback_id: int, new_status: str) -> bool:
-    """Update review status of a feedback record. Never alters model predictions."""
+def update_feedback_status(feedback_id: int, new_status: str,
+                           owner_user_id: int | None = None) -> bool:
+    """Update review status of a feedback record. Never alters model predictions.
+
+    If owner_user_id is provided, restricts update to records belonging to that user.
+    Admin callers pass owner_user_id=None after passing backend RBAC check.
+    """
     if new_status not in FEEDBACK_STATUSES:
         raise ValueError('Trạng thái báo cáo không hợp lệ.')
     connection_string = sql_server_connection_string()
@@ -655,11 +669,18 @@ def update_feedback_status(feedback_id: int, new_status: str) -> bool:
         _require_schema(cursor)
         if not _feedback_has_extended_columns(cursor):
             return False
-        cursor.execute("""
-            UPDATE dbo.UserFeedback
-            SET ReviewStatus = ?, ReviewedUtc = SYSDATETIMEOFFSET()
-            WHERE FeedbackID = ?
-        """, (new_status, int(feedback_id)))
+        if owner_user_id is not None and _table_has_user_id(cursor, 'dbo.UserFeedback'):
+            cursor.execute("""
+                UPDATE dbo.UserFeedback
+                SET ReviewStatus = ?, ReviewedUtc = SYSDATETIMEOFFSET()
+                WHERE FeedbackID = ? AND UserID = ?
+            """, (new_status, int(feedback_id), int(owner_user_id)))
+        else:
+            cursor.execute("""
+                UPDATE dbo.UserFeedback
+                SET ReviewStatus = ?, ReviewedUtc = SYSDATETIMEOFFSET()
+                WHERE FeedbackID = ?
+            """, (new_status, int(feedback_id)))
         updated = cursor.rowcount > 0
         conn.commit()
         return updated
@@ -804,8 +825,15 @@ def query_predictions_paginated(batch_id: int | None = None, label_filter: str =
         where_clauses.append('b.CreatedUtc >= ?')
         params.append(date_from)
     if date_to:
-        where_clauses.append('b.CreatedUtc <= ?')
-        params.append(date_to)
+        # Nếu chỉ có ngày YYYY-MM-DD, lấy trọn cả ngày (< ngày kế tiếp 00:00:00Z).
+        if re.fullmatch(r'\d{4}-\d{2}-\d{2}', date_to):
+            from datetime import date, timedelta
+            next_day = (date.fromisoformat(date_to) + timedelta(days=1)).isoformat()
+            where_clauses.append('b.CreatedUtc < ?')
+            params.append(next_day)
+        else:
+            where_clauses.append('b.CreatedUtc <= ?')
+            params.append(date_to)
 
     try:
         with pyodbc.connect(connection_string, timeout=10) as conn:

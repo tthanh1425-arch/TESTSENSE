@@ -36,6 +36,31 @@ function appendText(tag, className, content) {
   return el;
 }
 
+// ---------- GĐ8-F: Profanity Masking (Mặc định BẬT, chỉ tác động hiển thị UI) ----------
+let profanityMaskEnabled = true;
+const PROFANITY_RE = /\b(fuck(?:ing|ed|er|ers|s)?|shit(?:ty|s)?|bitch(?:es|ing)?|asshole(?:s)?|bastard(?:s)?|cunt(?:s)?|dick(?:s)?|whore(?:s)?|slut(?:s)?|nigg(?:er|ers|a|as)|faggot(?:s)?|fag(?:s)?|retard(?:ed|s)?|kike(?:s)?|spic(?:s)?|chink(?:s)?|wetback(?:s)?|tranny|dyke(?:s)?|stfu|wtf|bullshit|dumbass)\b/gi;
+
+function maskProfanity(text) {
+  const s = String(text ?? '');
+  if (!profanityMaskEnabled) return s;
+  return s.replace(PROFANITY_RE, (m) => m[0] + '*'.repeat(Math.max(2, m.length - 1)));
+}
+
+const maskToggleBtn = byId('profanity-mask-toggle');
+if (maskToggleBtn) {
+  maskToggleBtn.addEventListener('click', () => {
+    profanityMaskEnabled = !profanityMaskEnabled;
+    maskToggleBtn.setAttribute('aria-pressed', String(profanityMaskEnabled));
+    maskToggleBtn.textContent = profanityMaskEnabled ? 'Che từ thô tục: Bật' : 'Che từ thô tục: Tắt';
+    if (lastResult) {
+      byId('result-quote').textContent = maskProfanity(lastResult.text);
+      renderExplanation(lastResult.explanation);
+    }
+    if (batchState) renderBatchPage(batchState.page);
+    if (!panelHistory.hidden) loadHistoryPredictions();
+  });
+}
+
 // ---------- Navigation (5 main areas, no numbers) ----------
 const navLinks = Array.from(document.querySelectorAll('.main-nav a[data-nav]'));
 function setActiveNav(id) {
@@ -224,13 +249,22 @@ fetch('/api/model-info').then((r) => (r.ok ? r.json() : null)).then((data) => {
   const testBox = byId('mi-test-metrics');
   if (testBox && tm.F1 != null) {
     testBox.replaceChildren();
+    const vm = data.validation_metrics || {};
+    const ciList = data.bootstrap_confidence_intervals?.hatexplain_test || [];
+    const ciByMetric = Object.fromEntries(ciList.map((row) => [row.Metric, row]));
+    const fmtCi = (key) => {
+      const c = ciByMetric[key];
+      return c ? ` [CI 95%: ${pct(c['CI 95% Lower'])} – ${pct(c['CI 95% Upper'])}]` : '';
+    };
     const ul = document.createElement('ul');
     ul.className = 'info-list';
     const items = [
-      `F1-score: ${pct(tm.F1)} · F2-score: ${pct(tm.F2)}`,
-      `Precision: ${pct(tm.Precision)} · Recall: ${pct(tm.Recall)}`,
-      `PR-AUC: ${pct(tm['PR-AUC'])} · ROC-AUC: ${pct(tm['ROC-AUC'])}`,
-      `Accuracy: ${pct(tm.Accuracy)} · Specificity: ${pct(tm.Specificity)}`,
+      `Validation (n=${formatNumber(sz.validation)}): F1=${pct(vm.F1)} · Precision=${pct(vm.Precision)} · Recall=${pct(vm.Recall)} · PR-AUC=${pct(vm['PR-AUC'])}`,
+      `Test F1-score: ${pct(tm.F1)}${fmtCi('F1')}`,
+      `Test Precision: ${pct(tm.Precision)}${fmtCi('Precision')}`,
+      `Test Recall: ${pct(tm.Recall)}${fmtCi('Recall')}`,
+      `Test PR-AUC: ${pct(tm['PR-AUC'])}${fmtCi('PR-AUC')} · ROC-AUC: ${pct(tm['ROC-AUC'])}${fmtCi('ROC-AUC')}`,
+      `Test Accuracy: ${pct(tm.Accuracy)} · F2: ${pct(tm.F2)} · Specificity: ${pct(tm.Specificity)}`,
       `Confusion Matrix (Test n=${formatNumber(sz.test)}): TN=${tm.TN}, FP=${tm.FP}, FN=${tm.FN}, TP=${tm.TP}`,
     ];
     for (const line of items) ul.append(appendText('li', '', line));
@@ -242,15 +276,61 @@ fetch('/api/model-info').then((r) => (r.ok ? r.json() : null)).then((data) => {
     mlmaBox.replaceChildren();
     const ul = document.createElement('ul');
     ul.className = 'info-list';
+    const sub = ext.subset_origin_gender_normal || null;
+    const subM = sub?.metrics || null;
     const items = [
-      `Tập dữ liệu: ${ext.dataset || 'MLMA English'} (N = ${formatNumber(ext.samples_evaluated)})`,
-      `F1: ${pct(extM.F1)} · Precision: ${pct(extM.Precision)} · Recall: ${pct(extM.Recall)}`,
-      `PR-AUC: ${pct(extM['PR-AUC'])} · ROC-AUC: ${pct(extM['ROC-AUC'])}`,
-      `Confusion Matrix: TN=${extM.TN}, FP=${extM.FP}, FN=${extM.FN}, TP=${extM.TP}`,
-      'Lưu ý: MLMA dùng taxonomy rộng hơn (tỷ lệ lớp dương ~88,4%), khả năng tổng quát hóa ngoài miền còn hạn chế.',
+      `Toàn bộ MLMA English (N = ${formatNumber(ext.samples_evaluated)}): F1=${pct(extM.F1)} · Prec=${pct(extM.Precision)} · Rec=${pct(extM.Recall)} · PR-AUC=${pct(extM['PR-AUC'])} · ROC-AUC=${pct(extM['ROC-AUC'])}`,
+      `Confusion Matrix toàn bộ: TN=${extM.TN}, FP=${extM.FP}, FN=${extM.FN}, TP=${extM.TP}`,
     ];
+    if (sub && subM) {
+      items.push(
+        `Tập con MLMA (origin/gender + normal, N = ${formatNumber(sub.samples_evaluated)}): F1=${pct(subM.F1)} · Prec=${pct(subM.Precision)} · Rec=${pct(subM.Recall)} · PR-AUC=${pct(subM['PR-AUC'])} · ROC-AUC=${pct(subM['ROC-AUC'])}`
+      );
+    }
+    if (ext.taxonomy_difference_note) items.push(ext.taxonomy_difference_note);
     for (const line of items) ul.append(appendText('li', '', line));
     mlmaBox.append(ul);
+  }
+
+  const typeBox = byId('mi-type-model');
+  if (typeBox && data.content_type_model) {
+    const ctm = data.content_type_model;
+    const vm = ctm.validation_metrics || {};
+    const ttm = ctm.test_metrics || {};
+    typeBox.replaceChildren();
+    const ul = document.createElement('ul');
+    ul.className = 'info-list';
+    for (const line of [
+      `Thuật toán: ${ctm.selected_model} (chỉ huấn luyện trên ${formatNumber(ctm.train_samples)} mẫu nhãn 1 của Train)`,
+      `Các lớp phân loại: ${(ctm.classes || []).join(', ')}`,
+      `Validation (n=${formatNumber(vm.samples)}): Accuracy=${pct(vm.accuracy)} · Macro-F1=${pct(vm.macro_f1)} · Weighted-F1=${pct(vm.weighted_f1)}`,
+      `Test (n=${formatNumber(ttm.samples)}): Accuracy=${pct(ttm.accuracy)} · Macro-F1=${pct(ttm.macro_f1)} · Weighted-F1=${pct(ttm.weighted_f1)}`,
+    ]) {
+      ul.append(appendText('li', '', line));
+    }
+    typeBox.append(ul);
+  }
+
+  const cmpTbody = byId('mi-comparison-tbody');
+  if (cmpTbody && Array.isArray(data.model_comparison_validation)) {
+    cmpTbody.replaceChildren();
+    const groupLabels = { selected: 'Chính thức', main: 'So sánh chính', bonus: 'Điểm cộng' };
+    for (const row of data.model_comparison_validation) {
+      const tr = document.createElement('tr');
+      if (row.group === 'selected') tr.style.fontWeight = '700';
+      tr.append(
+        appendText('td', '', row.model || ''),
+        appendText('td', '', groupLabels[row.group] || row.group || ''),
+        appendText('td', '', row.balance || ''),
+        appendText('td', '', pct(row.F1)),
+        appendText('td', '', pct(row.Precision)),
+        appendText('td', '', pct(row.Recall)),
+        appendText('td', '', pct(row['PR-AUC'])),
+        appendText('td', '', pct(row['ROC-AUC'])),
+        appendText('td', '', row.note || '')
+      );
+      cmpTbody.append(tr);
+    }
   }
 
   const prepList = byId('mi-prep-steps');
@@ -385,6 +465,36 @@ function renderSentenceBreakdown(analysis) {
   section.hidden = list.childElementCount < 2;
 }
 
+function renderExplanation(expl) {
+  const sec = byId('result-explanation');
+  const hateList = byId('expl-hate-terms');
+  const nonList = byId('expl-nonhate-terms');
+  const noticeEl = byId('expl-notice');
+  if (!sec || !hateList || !nonList) return;
+  hateList.replaceChildren();
+  nonList.replaceChildren();
+  if (!expl?.available || (!expl.hate_terms?.length && !expl.non_hate_terms?.length)) {
+    sec.hidden = true;
+    return;
+  }
+  if (noticeEl) noticeEl.textContent = expl.notice || '';
+  if (expl.hate_terms?.length) {
+    for (const item of expl.hate_terms) {
+      hateList.append(appendText('li', '', `"${maskProfanity(item.term)}" (+${Number(item.contribution).toFixed(4)})`));
+    }
+  } else {
+    hateList.append(appendText('li', '', 'Không có từ/cụm từ nổi bật đẩy về hướng Phản cảm.'));
+  }
+  if (expl.non_hate_terms?.length) {
+    for (const item of expl.non_hate_terms) {
+      nonList.append(appendText('li', '', `"${maskProfanity(item.term)}" (${Number(item.contribution).toFixed(4)})`));
+    }
+  } else {
+    nonList.append(appendText('li', '', 'Không có từ/cụm từ nổi bật đẩy về hướng Bình thường.'));
+  }
+  sec.hidden = false;
+}
+
 function showClassification(payload, origin = 'single', rowNumber = 0) {
   const classification = outcomes[payload.label];
   if (!classification) throw new Error('Nhãn dự đoán không hợp lệ');
@@ -399,6 +509,16 @@ function showClassification(payload, origin = 'single', rowNumber = 0) {
   byId('new-comment').hidden = origin === 'batch';
   byId('batch-detail-nav').hidden = origin !== 'batch';
   resultTitle.textContent = payload.detection_status || classification.title;
+  const ctEl = byId('result-content-type');
+  if (ctEl) {
+    if (payload.label === 'negative' && payload.content_type?.label) {
+      ctEl.textContent = 'Loại nội dung dự đoán: ' + payload.content_type.label;
+      ctEl.hidden = false;
+    } else {
+      ctEl.textContent = '';
+      ctEl.hidden = true;
+    }
+  }
   const confEl = byId('result-confidence');
   const probBarWrap = byId('result-prob-bar');
   const probFill = byId('result-prob-fill');
@@ -441,7 +561,8 @@ function showClassification(payload, origin = 'single', rowNumber = 0) {
   const ts = payload.analyzed_at ? new Date(payload.analyzed_at) : new Date();
   byId('result-timestamp').textContent = ts.toLocaleString('vi-VN');
   renderSentenceBreakdown(payload.sentence_analysis);
-  byId('result-quote').textContent = payload.text;
+  renderExplanation(payload.explanation);
+  byId('result-quote').textContent = maskProfanity(payload.text);
   byId('history-warning').hidden = origin !== 'single' || payload.history_saved !== false;
   byId('entry').hidden = true;
   resultBox.hidden = false;
@@ -660,6 +781,11 @@ async function loadHistoryBatches() {
   try {
     const res = await fetch('/api/history/batches?limit=50');
     const data = await res.json().catch(() => ({}));
+    if (res.status === 401 || data.auth_required) {
+      histSel.replaceChildren(new Option('Đăng nhập để xem phiên của bạn', ''));
+      statsSel.replaceChildren(new Option('Đăng nhập để xem tệp đã lưu', ''));
+      return;
+    }
     if (!res.ok || !data.available) {
       statsSel.replaceChildren(new Option('Chưa kết nối SQL Server để xem tệp đã lưu', ''));
       return;
@@ -705,6 +831,10 @@ async function loadHistoryPredictions() {
     const res = await fetch('/api/history/predictions?' + params.toString());
     const data = await res.json().catch(() => ({}));
     tbody.replaceChildren();
+    if (res.status === 401 || data.auth_required) {
+      statusEl.textContent = 'Vui lòng đăng nhập để xem lịch sử phân tích cá nhân.';
+      return;
+    }
     if (!res.ok || !data.available) {
       statusEl.textContent = data.error
         ? `Chưa kết nối được SQL Server (${data.error})`
@@ -715,7 +845,8 @@ async function loadHistoryPredictions() {
     statusEl.textContent = `Hiển thị ${items.length} / ${formatNumber(data.total)} bản ghi.`;
     for (const row of items) {
       const tr = document.createElement('tr');
-      const snippet = (row.input_text || '').length > 140 ? row.input_text.slice(0, 140) + '…' : (row.input_text || '');
+      const maskedFull = maskProfanity(row.input_text || '');
+      const snippet = maskedFull.length > 140 ? maskedFull.slice(0, 140) + '…' : maskedFull;
       tr.append(appendText('td', '', snippet));
 
       const tdBadge = document.createElement('td');
@@ -772,6 +903,10 @@ async function loadFeedbackList() {
     const res = await fetch('/api/feedback?' + params.toString());
     const data = await res.json().catch(() => ({}));
     tbody.replaceChildren();
+    if (res.status === 401 || data.auth_required) {
+      statusEl.textContent = 'Vui lòng đăng nhập để xem danh sách báo cáo sai của bạn.';
+      return;
+    }
     if (!res.ok || !data.available) {
       statusEl.textContent = data.error
         ? `Chưa kết nối được SQL Server (${data.error})`
@@ -797,23 +932,27 @@ async function loadFeedbackList() {
       tr.append(appendText('td', '', item.review_status || 'Chờ xem xét'));
 
       const tdAct = document.createElement('td');
-      const sel = document.createElement('select');
-      for (const st of ['Chờ xem xét', 'Đã xác minh', 'Không chấp nhận']) sel.append(new Option(st, st));
-      sel.value = item.review_status || 'Chờ xem xét';
-      sel.addEventListener('change', async () => {
-        try {
-          const upd = await fetch('/api/feedback/status', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ feedback_id: item.feedback_id, review_status: sel.value })
-          });
-          if (!upd.ok) alert('Không thể cập nhật trạng thái trên SQL Server.');
-          loadFeedbackList();
-        } catch {
-          alert('Lỗi kết nối khi cập nhật trạng thái.');
-        }
-      });
-      tdAct.append(sel);
+      if (data.is_admin) {
+        const sel = document.createElement('select');
+        for (const st of ['Chờ xem xét', 'Đã xác minh', 'Không chấp nhận']) sel.append(new Option(st, st));
+        sel.value = item.review_status || 'Chờ xem xét';
+        sel.addEventListener('change', async () => {
+          try {
+            const upd = await fetch('/api/feedback/status', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ feedback_id: item.feedback_id, review_status: sel.value })
+            });
+            if (!upd.ok) alert('Không đủ quyền hoặc không thể cập nhật trạng thái.');
+            loadFeedbackList();
+          } catch {
+            alert('Lỗi kết nối khi cập nhật trạng thái.');
+          }
+        });
+        tdAct.append(sel);
+      } else {
+        tdAct.append(appendText('span', 'status-note', 'Chỉ quản trị viên'));
+      }
       tr.append(tdAct);
       tbody.append(tr);
     }
@@ -1130,13 +1269,15 @@ batchSubmit.addEventListener('click', async () => {
     if (rev !== csvRevision) return;
     const columns = await window.TextSenseCsv.readRow(blob, index, 0);
     const textColIdx = columns.indexOf(col);
+    const typeColIdx = columns.indexOf('Loại nội dung TextSense');
     const resultColIdx = columns.length - 1;
     const allRows = [];
     for (let r = 1; r <= index.rowCount; r++) {
       const rec = await window.TextSenseCsv.readRow(blob, index, r);
       const codeStr = (rec[resultColIdx] || '').trim();
       const labelKey = codeStr === '1' ? 'negative' : codeStr === '0' ? 'nonnegative' : 'invalid';
-      allRows.push({ rowNumber: r, text: rec[textColIdx] || '', codeStr, labelKey });
+      const contentType = typeColIdx >= 0 ? (rec[typeColIdx] || '').trim() : '';
+      allRows.push({ rowNumber: r, text: rec[textColIdx] || '', codeStr, labelKey, contentType });
     }
     batchState = { batchId, allRows, filteredRows: [...allRows], page: 0, reportedRows: new Set() };
     byId('batch-browse').hidden = false;
@@ -1190,7 +1331,7 @@ function renderBatchPage(page) {
   if (!slice.length) {
     const tr = document.createElement('tr');
     const td = appendText('td', '', 'Không có dòng nào phù hợp bộ lọc.');
-    td.colSpan = 4;
+    td.colSpan = 5;
     tr.append(td);
     tbody.append(tr);
   }
@@ -1200,7 +1341,8 @@ function renderBatchPage(page) {
     tr.id = 'batch-row-' + item.rowNumber;
     tr.append(appendText('td', '', formatNumber(item.rowNumber)));
 
-    const snippet = item.text.trim() ? (item.text.length > 160 ? item.text.slice(0, 160) + '…' : item.text) : '(Trống)';
+    const masked = maskProfanity(item.text);
+    const snippet = masked.trim() ? (masked.length > 160 ? masked.slice(0, 160) + '…' : masked) : '(Trống)';
     tr.append(appendText('td', '', snippet));
 
     const tdBadge = document.createElement('td');
@@ -1208,6 +1350,8 @@ function renderBatchPage(page) {
     const badgeText = item.labelKey === 'invalid' ? 'Bỏ qua / không hợp lệ' : outcomes[item.labelKey].title;
     tdBadge.append(appendText('span', badgeCls, badgeText));
     tr.append(tdBadge);
+
+    tr.append(appendText('td', '', item.labelKey === 'negative' && item.contentType ? item.contentType : '—'));
 
     const tdAct = document.createElement('td');
     tdAct.style.whiteSpace = 'nowrap';
@@ -1511,6 +1655,13 @@ function renderStatsDashboard(summary, scopeLabel = '') {
     ? `Nhóm chiếm tỷ trọng cao hơn: ${dom} (${Math.max(negPct, nonnegPct).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%).`
     : 'Không có dòng hợp lệ.';
 
+  const typeWrap = byId('dash-type-wrap');
+  const hasTypes = Array.isArray(summary.type_distribution) && summary.type_distribution.length > 0;
+  if (typeWrap) {
+    typeWrap.hidden = !hasTypes;
+    if (hasTypes) renderInsightBars('dash-type-bars', summary.type_distribution, 'rose');
+  }
+
   byId('dash-avg-words').textContent = Number(summary.avg_words || 0).toLocaleString('vi-VN', { maximumFractionDigits: 1 });
   byId('dash-median-words').textContent = Number(summary.median_words || 0).toLocaleString('vi-VN', { maximumFractionDigits: 1 });
   byId('dash-duplicates').textContent = formatNumber(summary.duplicate_excess || 0);
@@ -1544,9 +1695,21 @@ function renderStatsDashboard(summary, scopeLabel = '') {
     cmWrap.replaceChildren(appendText('h4', 'card-title', 'Ma trận nhầm lẫn (Confusion Matrix)'));
     const tbl = document.createElement('table');
     tbl.className = 'data-table';
-    tbl.innerHTML = `<thead><tr><th>Thực tế \\ Dự đoán</th><th>Nhãn 0</th><th>Nhãn 1</th></tr></thead>
-      <tbody><tr><td><strong>Tham chiếu 0</strong></td><td>${formatNumber(cm[0][0])} (TN)</td><td>${formatNumber(cm[0][1])} (FP)</td></tr>
-      <tr><td><strong>Tham chiếu 1</strong></td><td>${formatNumber(cm[1][0])} (FN)</td><td>${formatNumber(cm[1][1])} (TP)</td></tr></tbody>`;
+    const thead = document.createElement('thead');
+    const hr = document.createElement('tr');
+    for (const h of ['Thực tế \\ Dự đoán', 'Nhãn 0', 'Nhãn 1']) hr.append(appendText('th', '', h));
+    thead.append(hr);
+    const tb = document.createElement('tbody');
+    const r0 = document.createElement('tr');
+    const r0h = document.createElement('td');
+    r0h.append(appendText('strong', '', 'Tham chiếu 0'));
+    r0.append(r0h, appendText('td', '', `${formatNumber(cm[0][0])} (TN)`), appendText('td', '', `${formatNumber(cm[0][1])} (FP)`));
+    const r1 = document.createElement('tr');
+    const r1h = document.createElement('td');
+    r1h.append(appendText('strong', '', 'Tham chiếu 1'));
+    r1.append(r1h, appendText('td', '', `${formatNumber(cm[1][0])} (FN)`), appendText('td', '', `${formatNumber(cm[1][1])} (TP)`));
+    tb.append(r0, r1);
+    tbl.append(thead, tb);
     cmWrap.append(tbl);
   }
 }

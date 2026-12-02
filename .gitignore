@@ -16,6 +16,8 @@ env/
 
 # Secrets & local config
 03_GIAO_DIEN/.session_secret
+03_GIAO_DIEN/.revoked_sessions.json
+.pytest_cache/
 .env
 .env.*
 *.secret

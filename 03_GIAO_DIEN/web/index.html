@@ -35,6 +35,8 @@
         <a href="#thong-tin-mo-hinh" data-nav="thong-tin-mo-hinh">Mô hình</a>
       </nav>
       <div class="header-health">
+        <button id="profanity-mask-toggle" class="text-button" type="button" aria-pressed="true"
+          title="Che từ thô tục khi hiển thị (không làm thay đổi dữ liệu gốc hoặc dự đoán)">Che từ thô tục: Bật</button>
         <button id="auth-open-btn" class="button primary header-auth-btn" type="button">Đăng nhập</button>
         <div id="auth-user-box" class="auth-user-box" hidden>
           <span id="auth-user-name" class="auth-user-name"></span>
@@ -161,6 +163,7 @@
               <div class="result-banner" id="result-banner">
                 <span class="result-label" id="result-label">Kết quả phân loại</span>
                 <h3 id="result-title" tabindex="-1"></h3>
+                <p id="result-content-type" class="result-content-type" hidden></p>
                 <p id="result-confidence" class="result-confidence" hidden></p>
                 <div id="result-prob-bar" class="prob-bar-wrap" hidden>
                   <div class="prob-bar-track" aria-hidden="true">
@@ -182,6 +185,21 @@
                 <h4>Nội dung đã phân tích</h4>
                 <blockquote id="result-quote"></blockquote>
               </div>
+
+              <section id="result-explanation" class="sentence-breakdown" hidden aria-labelledby="expl-title">
+                <h4 id="expl-title">Giải thích đóng góp từ/cụm từ (Logistic Regression L1)</h4>
+                <p id="expl-notice" class="intro" style="font-size:0.85rem;margin-bottom:8px;"></p>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;">
+                  <div>
+                    <strong style="color:var(--danger,#c62828);">Đẩy về phía Phản cảm (Nhãn 1)</strong>
+                    <ul id="expl-hate-terms" class="info-list"></ul>
+                  </div>
+                  <div>
+                    <strong style="color:var(--success,#2e7d32);">Đẩy về phía Bình thường (Nhãn 0)</strong>
+                    <ul id="expl-nonhate-terms" class="info-list"></ul>
+                  </div>
+                </div>
+              </section>
 
               <details id="sentence-breakdown" class="sentence-breakdown" open hidden>
                 <summary class="sentence-breakdown-heading">
@@ -481,6 +499,7 @@
                   <th>STT</th>
                   <th>Nội dung bình luận</th>
                   <th>Kết quả phân tích</th>
+                  <th>Loại</th>
                   <th>Thao tác</th>
                 </tr>
               </thead>
@@ -584,6 +603,10 @@
                 <div class="ratio-track"><span id="dash-nonnegative-bar" class="ratio-fill nonnegative"></span></div>
               </div>
               <p class="ratio-insight" id="dash-insight">—</p>
+              <div id="dash-type-wrap" hidden style="margin-top:14px;">
+                <h4 class="card-title">Phân loại loại nội dung (Nhãn 1)</h4>
+                <div id="dash-type-bars" class="insight-bars"></div>
+              </div>
             </article>
           </div>
         </div>
@@ -717,13 +740,40 @@
         </article>
 
         <article class="surface">
-          <h3>Chỉ số đánh giá HateXplain Test</h3>
+          <h3>Chỉ số đánh giá Validation &amp; HateXplain Test (+ Bootstrap CI 95%)</h3>
           <div id="mi-test-metrics" class="info-list">Đang tải chỉ số từ model_card.json…</div>
         </article>
 
         <article class="surface">
-          <h3>Kiểm thử ngoài MLMA English</h3>
+          <h3>Kiểm thử ngoài MLMA English (Tổng thể &amp; Tập con)</h3>
           <div id="mi-mlma-metrics" class="info-list">Đang tải kết quả MLMA…</div>
+        </article>
+
+        <article class="surface">
+          <h3>Phân loại loại nội dung (<code>type_model.joblib</code>)</h3>
+          <div id="mi-type-model" class="info-list">Đang tải thông tin mô hình phân loại loại nội dung…</div>
+        </article>
+
+        <article class="surface" style="grid-column: 1 / -1;">
+          <h3>Bảng so sánh các mô hình trên Validation (đọc từ <code>model_card.json</code>)</h3>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Mô hình</th>
+                  <th>Nhóm</th>
+                  <th>Cân bằng dữ liệu</th>
+                  <th>F1</th>
+                  <th>Precision</th>
+                  <th>Recall</th>
+                  <th>PR-AUC</th>
+                  <th>ROC-AUC</th>
+                  <th>Ghi chú</th>
+                </tr>
+              </thead>
+              <tbody id="mi-comparison-tbody"></tbody>
+            </table>
+          </div>
         </article>
 
         <article class="surface">

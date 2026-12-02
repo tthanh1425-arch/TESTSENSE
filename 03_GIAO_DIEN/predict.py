@@ -214,6 +214,120 @@ def predict(model_path, texts, batch_size=512):
     return results
 
 
+TYPE_MODEL_PATH = OUTPUT / 'type_model.joblib'
+TYPE_LABELS_VI = {
+    'race': 'Phân biệt chủng tộc (race)',
+    'gender': 'Phân biệt giới tính (gender)',
+    'both': 'Cả chủng tộc & giới tính (both)',
+}
+EXPLANATION_NOTICE = (
+    'Giải thích dựa trên trọng số tuyến tính (TF-IDF × hệ số Logistic Regression L1) của các từ/cụm từ '
+    'có mặt trong câu đã chuẩn hóa. Đây là tín hiệu toán học của mô hình, không kết luận ý định của tác giả.'
+)
+
+
+@lru_cache(maxsize=2)
+def _load_type_artifact_cached(path_text, mtime_ns, file_size):
+    artifact = joblib.load(path_text)
+    if not isinstance(artifact, dict) or 'pipeline' not in artifact:
+        raise ValueError('Type model artifact không hợp lệ.')
+    return artifact
+
+
+def load_type_artifact(type_model_path=TYPE_MODEL_PATH):
+    path = Path(type_model_path).resolve()
+    if not path.is_file():
+        return None
+    stat = path.stat()
+    return _load_type_artifact_cached(str(path), stat.st_mtime_ns, stat.st_size)
+
+
+def predict_content_types(texts, predicted_labels, type_model_path=TYPE_MODEL_PATH):
+    """GĐ8-C: Phân loại loại nội dung (race / gender / both) CHỈ cho các mẫu có predicted_label == 1."""
+    n = len(texts)
+    out = [None] * n
+    artifact = load_type_artifact(type_model_path)
+    if artifact is None:
+        return out
+    pos_indices = [i for i, lbl in enumerate(predicted_labels) if lbl == 1]
+    if not pos_indices:
+        return out
+    pipe = artifact['pipeline']
+    cleaned_pos = [normalize_text(texts[i]) for i in pos_indices]
+    preds = pipe.predict(cleaned_pos)
+    probs = pipe.predict_proba(cleaned_pos) if hasattr(pipe, 'predict_proba') else None
+    classes = list(pipe.classes_)
+    for idx_in_batch, orig_idx in enumerate(pos_indices):
+        code = str(preds[idx_in_batch])
+        entry = {
+            'code': code,
+            'label': TYPE_LABELS_VI.get(code, code),
+        }
+        if probs is not None:
+            entry['probabilities'] = {str(c): round(float(p), 4) for c, p in zip(classes, probs[idx_in_batch])}
+        out[orig_idx] = entry
+    return out
+
+
+def explain_prediction(model_path, text, top_k=6):
+    """GĐ8-B: Giải thích đóng góp đặc trưng từ đúng coef_ của LogisticRegression L1 trên văn bản đã chuẩn hóa.
+
+    Chỉ trả về các đặc trưng thực sự có mặt trong đầu vào (tfidf > 0).
+    """
+    artifact = load_artifact(model_path)
+    pipe = artifact['pipeline']
+    cleaned = normalize_text(text)
+    if not cleaned:
+        return {
+            'available': False,
+            'cleaned_text': '',
+            'hate_terms': [],
+            'non_hate_terms': [],
+            'notice': EXPLANATION_NOTICE,
+        }
+    steps = getattr(pipe, 'named_steps', {})
+    vec = steps.get('tfidf') or (pipe.steps[0][1] if getattr(pipe, 'steps', None) else None)
+    clf = steps.get('clf') or (pipe.steps[-1][1] if getattr(pipe, 'steps', None) else None)
+    if vec is None or clf is None or not hasattr(clf, 'coef_'):
+        return {
+            'available': False,
+            'cleaned_text': cleaned,
+            'hate_terms': [],
+            'non_hate_terms': [],
+            'notice': EXPLANATION_NOTICE,
+        }
+    X = vec.transform([cleaned])
+    feature_names = vec.get_feature_names_out()
+    coef = clf.coef_[0]
+    row = X.tocoo()
+    hate_terms = []
+    non_hate_terms = []
+    for col_idx, tfidf_val in zip(row.col, row.data):
+        weight = float(coef[col_idx])
+        contrib = float(tfidf_val * weight)
+        if abs(contrib) < 1e-6:
+            continue
+        item = {
+            'term': str(feature_names[col_idx]),
+            'contribution': round(contrib, 4),
+            'weight': round(weight, 4),
+            'direction': 'hate' if contrib > 0 else 'non_hate',
+        }
+        if contrib > 0:
+            hate_terms.append(item)
+        else:
+            non_hate_terms.append(item)
+    hate_terms.sort(key=lambda x: -x['contribution'])
+    non_hate_terms.sort(key=lambda x: x['contribution'])
+    return {
+        'available': True,
+        'cleaned_text': cleaned,
+        'hate_terms': hate_terms[:top_k],
+        'non_hate_terms': non_hate_terms[:top_k],
+        'notice': EXPLANATION_NOTICE,
+    }
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--task', choices=['binary'], default='binary')

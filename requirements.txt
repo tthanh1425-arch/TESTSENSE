@@ -1,0 +1,18 @@
+# TextSense — Shared Python Dependencies (Notebook + Local Web App)
+# Python 3.12.x (Windows 64-bit)
+pandas==3.1.2
+numpy==2.5.5
+scikit-learn==1.9.1
+imbalanced-learn==0.14.2
+joblib==1.6.0
+torch==2.15.0
+matplotlib==3.11.2
+seaborn==0.13.2
+wordcloud==1.9.6
+pyodbc==5.5.0
+SQLAlchemy==2.1.9
+openpyxl==3.1.5
+pytest==9.2.0
+jsonschema>=4.23.0
+ipykernel>=6.29.0
+nbconvert>=7.16.0

@@ -46,8 +46,17 @@ from database import (
     update_feedback_status,
     upsert_oauth_user,
 )
-from predict import MAX_TEXT_CHARS as PREDICT_MAX_CHARS, URL_PATTERN, load_artifact, normalize_text, predict, vietnamese_warning
-from predict import OUTPUT
+from predict import (
+    MAX_TEXT_CHARS as PREDICT_MAX_CHARS,
+    OUTPUT,
+    URL_PATTERN,
+    explain_prediction,
+    load_artifact,
+    normalize_text,
+    predict,
+    predict_content_types,
+    vietnamese_warning,
+)
 
 BASE_DIR = Path(__file__).resolve().parent
 WEB_DIR = (BASE_DIR / 'web').resolve()
@@ -74,11 +83,89 @@ MAX_TEXT_CHARS = 2_000
 MAX_JSON_BYTES = 32 * 1024
 RESULT_COLUMN = 'Nhãn dự đoán TextSense (0/1)'
 RESULT_NAME_COLUMN = 'Kết quả TextSense'
+RESULT_TYPE_COLUMN = 'Loại nội dung TextSense'
 CODE_TO_RESULT = {0: 'nonnegative', 1: 'negative'}
 SESSION_COOKIE_NAME = 'textsense_session'
 OAUTH_STATE_COOKIE = 'textsense_oauth_state'
+SESSION_TTL_SECONDS = int(os.environ.get('TEXTSENSE_SESSION_TTL', '86400'))
 GOOGLE_CLIENT_ID = os.environ.get('TEXTSENSE_GOOGLE_CLIENT_ID', '').strip()
 GOOGLE_CLIENT_SECRET = os.environ.get('TEXTSENSE_GOOGLE_CLIENT_SECRET', '').strip()
+
+_AUTH_LOCK = threading.Lock()
+_REVOKED_JTIS_FILE = BASE_DIR / '.revoked_sessions.json'
+_LOGIN_FAILURES: dict[tuple[str, str], list[float]] = {}
+LOGIN_MAX_FAILURES = 5
+LOGIN_WINDOW_SECONDS = 300
+
+
+def _load_revoked_jtis() -> dict[str, float]:
+    """Nạp danh sách JTI đã thu hồi từ ổ đĩa (giữ nguyên hiệu lực sau khi restart server)."""
+    now = time.time()
+    if not _REVOKED_JTIS_FILE.is_file():
+        return {}
+    try:
+        raw = json.loads(_REVOKED_JTIS_FILE.read_text(encoding='utf-8'))
+        if not isinstance(raw, dict):
+            return {}
+        return {str(k): float(v) for k, v in raw.items() if isinstance(v, (int, float)) and float(v) > now}
+    except Exception:
+        return {}
+
+
+def _save_revoked_jtis_locked(data: dict[str, float]) -> None:
+    tmp_path = _REVOKED_JTIS_FILE.with_suffix('.json.tmp')
+    try:
+        tmp_path.write_text(json.dumps(data, separators=(',', ':')), encoding='utf-8')
+        os.replace(tmp_path, _REVOKED_JTIS_FILE)
+    except OSError:
+        pass
+
+
+_REVOKED_JTIS: dict[str, float] = _load_revoked_jtis()
+
+
+def _admin_identities() -> set[str]:
+    raw = os.environ.get('TEXTSENSE_ADMIN_USERS', '')
+    return {item.strip().lower() for item in raw.split(',') if item.strip()}
+
+
+def _is_admin_user(user: dict | None) -> bool:
+    if not user:
+        return False
+    admins = _admin_identities()
+    if not admins:
+        return False
+    uname = str(user.get('username') or '').strip().lower()
+    email = str(user.get('email') or '').strip().lower()
+    return (uname in admins) or (bool(email) and email in admins)
+
+
+def _check_login_rate_limit(client_ip: str, username: str) -> bool:
+    """Return True if request is allowed, False if rate-limited."""
+    now = time.time()
+    key = (client_ip, username.strip().lower())
+    with _AUTH_LOCK:
+        stamps = [t for t in _LOGIN_FAILURES.get(key, []) if now - t < LOGIN_WINDOW_SECONDS]
+        if stamps:
+            _LOGIN_FAILURES[key] = stamps
+        else:
+            _LOGIN_FAILURES.pop(key, None)
+        return len(stamps) < LOGIN_MAX_FAILURES
+
+
+def _record_login_failure(client_ip: str, username: str) -> None:
+    now = time.time()
+    key = (client_ip, username.strip().lower())
+    with _AUTH_LOCK:
+        stamps = [t for t in _LOGIN_FAILURES.get(key, []) if now - t < LOGIN_WINDOW_SECONDS]
+        stamps.append(now)
+        _LOGIN_FAILURES[key] = stamps
+
+
+def _clear_login_failures(client_ip: str, username: str) -> None:
+    key = (client_ip, username.strip().lower())
+    with _AUTH_LOCK:
+        _LOGIN_FAILURES.pop(key, None)
 
 
 def _load_session_secret() -> bytes:
@@ -100,21 +187,53 @@ _SESSION_SECRET = _load_session_secret()
 
 
 def _sign_session(user_id: int) -> str:
-    payload = str(int(user_id)).encode('ascii')
-    sig = hmac.new(_SESSION_SECRET, payload, hashlib.sha256).hexdigest()
-    return f'{int(user_id)}.{sig}'
+    exp = int(time.time()) + SESSION_TTL_SECONDS
+    jti = secrets.token_hex(12)
+    payload = f'{int(user_id)}.{exp}.{jti}'
+    sig = hmac.new(_SESSION_SECRET, payload.encode('ascii'), hashlib.sha256).hexdigest()
+    return f'{payload}.{sig}'
+
+
+def _parse_and_verify_session(token: str) -> tuple[int, int, str] | None:
+    if not token:
+        return None
+    parts = token.split('.')
+    if len(parts) != 4:
+        return None
+    uid_str, exp_str, jti, sig = parts
+    if not uid_str.isdigit() or not exp_str.isdigit() or not jti:
+        return None
+    payload = f'{uid_str}.{exp_str}.{jti}'
+    expected = hmac.new(_SESSION_SECRET, payload.encode('ascii'), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(expected, sig):
+        return None
+    exp = int(exp_str)
+    now = int(time.time())
+    if exp <= now:
+        return None
+    with _AUTH_LOCK:
+        if jti in _REVOKED_JTIS:
+            return None
+    return int(uid_str), exp, jti
 
 
 def _verify_session(token: str) -> int | None:
-    if not token or '.' not in token:
-        return None
-    uid_str, sig = token.split('.', 1)
-    if not uid_str.isdigit():
-        return None
-    expected = hmac.new(_SESSION_SECRET, uid_str.encode('ascii'), hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(expected, sig):
-        return None
-    return int(uid_str)
+    parsed = _parse_and_verify_session(token)
+    return parsed[0] if parsed is not None else None
+
+
+def _revoke_session_token(token: str) -> None:
+    parsed = _parse_and_verify_session(token)
+    if parsed is None:
+        return
+    _, exp, jti = parsed
+    now = time.time()
+    with _AUTH_LOCK:
+        expired = [k for k, v in _REVOKED_JTIS.items() if v <= now]
+        for k in expired:
+            _REVOKED_JTIS.pop(k, None)
+        _REVOKED_JTIS[jti] = float(exp)
+        _save_revoked_jtis_locked(_REVOKED_JTIS)
 
 
 # Không đưa từ phủ định (not, no, never, neither, nor) vào stopwords để giữ nguyên ngữ nghĩa phủ định.
@@ -323,9 +442,28 @@ def build_batch_summary(frame: pd.DataFrame, text_column: str, results: list, fi
             grouped = dates.dropna().dt.strftime('%Y-%m').value_counts().sort_index().tail(12)
             monthly = [{'label': month, 'count': int(count)} for month, count in grouped.items()]
 
+    type_counts = Counter()
+    for row in results:
+        if row.get('status') == 'ok' and row.get('predicted_label') == 1:
+            ct = row.get('content_type')
+            if isinstance(ct, dict) and ct.get('code'):
+                type_counts[ct['code']] += 1
+            elif isinstance(ct, str) and ct:
+                type_counts[ct] += 1
+    type_labels_map = {
+        'race': 'Phân biệt chủng tộc (race)',
+        'gender': 'Phân biệt giới tính (gender)',
+        'both': 'Cả chủng tộc & giới tính (both)',
+    }
+    type_distribution = [
+        {'code': k, 'label': type_labels_map.get(k, k), 'count': int(type_counts[k])}
+        for k in ('race', 'gender', 'both') if type_counts[k] > 0
+    ]
+
     return {
         'total': int(len(frame)), 'valid': valid_count, 'invalid': invalid_count,
         'negative': int(negative_count), 'nonnegative': int(nonnegative_count),
+        'type_distribution': type_distribution,
         'duplicate_excess': duplicate_excess,
         'avg_words': round(float(word_counts.mean()), 2) if len(word_counts) else 0,
         'median_words': round(float(word_counts.median()), 2) if len(word_counts) else 0,
@@ -525,7 +663,7 @@ def read_tabular_upload(raw: bytes, filename: str, sheet: str = '') -> tuple[pd.
     raise ValueError('Chỉ hỗ trợ tệp CSV hoặc Excel (.xlsx).')
 
 
-def result_csv_to_xlsx(raw: bytes) -> bytes:
+def result_csv_to_xlsx(raw: bytes, user_id: int | None = None) -> bytes:
     """Stream the analyzed CSV into a multi-sheet XLSX matching all web dashboard statistics."""
     if not raw or len(raw) > MAX_RESULT_BYTES:
         raise ValueError('Tệp kết quả trống hoặc quá lớn để tạo Excel.')
@@ -577,11 +715,12 @@ def result_csv_to_xlsx(raw: bytes) -> bytes:
         output_sheet.append(safe)
         all_records.append(record)
 
-    # Build full summary matching the web dashboard
+    # Build full summary matching the web dashboard (scoped strictly to current user_id; never leak across users)
     summary = None
-    with _LAST_BATCH_LOCK:
-        if _LAST_BATCH_CACHE is not None and len(_LAST_BATCH_CACHE.get('texts', [])) == number_rows:
-            summary = _LAST_BATCH_CACHE.get('summary')
+    if user_id is not None:
+        cached = _get_latest_user_batch_cache(user_id)
+        if cached is not None and len(cached.get('texts', [])) == number_rows:
+            summary = cached.get('summary')
 
     if summary is None and text_column_idx is not None:
         frame = pd.DataFrame(all_records, columns=columns)
@@ -867,25 +1006,38 @@ def infer_comment(input_value: str) -> dict:
         raise RequestFailure(422, 'Không thể phân loại văn bản', result['status'])
     code = int(result['predicted_label'])
     sentence_analysis = analyze_sentence_breakdown(text)
-    has_negative_part = bool(sentence_analysis.get('negative_parts', 0) > 0)
-    if code == 1 or has_negative_part:
-        final_code = 1
+    # Thống nhất hoàn toàn nhãn chính với mô hình (predict / /api/predict / /api/batch).
+    # sentence_analysis chỉ là thông tin tham khảo từng câu/vế, KHÔNG ghi đè nhãn toàn bình luận.
+    final_code = code
+    if final_code == 1:
         final_label = 'negative'
         final_label_name = 'Có nội dung tiêu cực'
     else:
-        final_code = 0
         final_label = 'nonnegative'
         final_label_name = 'Không phát hiện nội dung tiêu cực'
     probability = result.get('probability')
     decision_score = result.get('decision_score')
     threshold = result.get('threshold', result.get('decision_threshold'))
     score_type = result.get('score_type', 'predict_proba')
+    try:
+        explanation = explain_prediction(get_model_path(), text)
+    except Exception:
+        explanation = {'available': False, 'hate_terms': [], 'non_hate_terms': [], 'notice': ''}
+    content_type = None
+    if final_code == 1:
+        try:
+            ct_list = predict_content_types([text], [1])
+            content_type = ct_list[0] if ct_list else None
+        except Exception:
+            content_type = None
     processing_time = round(time.perf_counter() - t0, 6)
     return {
         'label': final_label,
         'code': final_code,
         'label_name': final_label_name,
         'detection_status': FRIENDLY_LABELS[final_code],
+        'content_type': content_type,
+        'explanation': explanation,
         'text': text,
         'status': 'ok',
         'probability': float(probability) if probability is not None else None,
@@ -901,21 +1053,89 @@ def infer_comment(input_value: str) -> dict:
     }
 
 
-_LAST_BATCH_LOCK = threading.Lock()
-_LAST_BATCH_CACHE: dict | None = None
+_BATCH_CACHE_LOCK = threading.Lock()
+_BATCH_CACHE: dict[tuple[int, int], dict] = {}
+_MAX_BATCH_CACHE_ENTRIES = 16
+_BATCH_CACHE_TTL_SECONDS = 1800
 
 
-def _store_last_batch_cache(batch_id: int | None, filename: str, frame: pd.DataFrame,
-                            text_column: str, results: list, summary: dict) -> None:
-    global _LAST_BATCH_CACHE
-    with _LAST_BATCH_LOCK:
-        _LAST_BATCH_CACHE = {
+def _prune_batch_cache_locked(now: float) -> None:
+    expired = [k for k, v in _BATCH_CACHE.items() if now - v.get('stored_at', 0.0) > _BATCH_CACHE_TTL_SECONDS]
+    for k in expired:
+        _BATCH_CACHE.pop(k, None)
+    while len(_BATCH_CACHE) > _MAX_BATCH_CACHE_ENTRIES:
+        oldest_key = min(_BATCH_CACHE, key=lambda k: _BATCH_CACHE[k].get('stored_at', 0.0))
+        _BATCH_CACHE.pop(oldest_key, None)
+
+
+def _store_user_batch_cache(user_id: int | None, batch_id: int | None, filename: str,
+                            frame: pd.DataFrame, text_column: str, results: list, summary: dict) -> None:
+    """Lưu cache phân vùng nghiêm ngặt theo (user_id, batch_id); không bao giờ dùng chung giữa các user."""
+    if user_id is None:
+        return
+    now = time.time()
+    cache_batch_key = int(batch_id) if batch_id is not None else -int(now * 1000)
+    with _BATCH_CACHE_LOCK:
+        _BATCH_CACHE[(int(user_id), cache_batch_key)] = {
+            'user_id': int(user_id),
             'batch_id': batch_id,
             'filename': filename,
             'texts': frame[text_column].fillna('').astype(str).tolist(),
             'results': results,
             'summary': summary,
+            'stored_at': now,
         }
+        _prune_batch_cache_locked(now)
+
+
+def _get_user_batch_cache(user_id: int | None, batch_id: int) -> dict | None:
+    if user_id is None:
+        return None
+    now = time.time()
+    with _BATCH_CACHE_LOCK:
+        _prune_batch_cache_locked(now)
+        return _BATCH_CACHE.get((int(user_id), int(batch_id)))
+
+
+def _get_latest_user_batch_cache(user_id: int | None) -> dict | None:
+    if user_id is None:
+        return None
+    now = time.time()
+    uid = int(user_id)
+    with _BATCH_CACHE_LOCK:
+        _prune_batch_cache_locked(now)
+        entries = [v for (k_uid, _), v in _BATCH_CACHE.items() if k_uid == uid]
+        if not entries:
+            return None
+        return max(entries, key=lambda v: v.get('stored_at', 0.0))
+
+
+def _parse_int_param(params: dict, name: str, default: int | None = None,
+                     min_val: int | None = None, max_val: int | None = None) -> int | None:
+    raw = params.get(name, [''])[0].strip()
+    if raw == '':
+        return default
+    if not re.fullmatch(r'-?\d+', raw):
+        raise RequestFailure(422, f'Tham số {name} không hợp lệ', f'Giá trị "{raw}" phải là số nguyên.')
+    val = int(raw)
+    if min_val is not None and val < min_val:
+        raise RequestFailure(422, f'Tham số {name} không hợp lệ', f'Giá trị phải >= {min_val}.')
+    if max_val is not None and val > max_val:
+        raise RequestFailure(422, f'Tham số {name} không hợp lệ', f'Giá trị phải <= {max_val}.')
+    return val
+
+
+def _parse_date_param(params: dict, name: str) -> str:
+    raw = params.get(name, [''])[0].strip()
+    if not raw:
+        return ''
+    if re.fullmatch(r'\d{4}-\d{2}-\d{2}', raw):
+        try:
+            datetime.strptime(raw, '%Y-%m-%d')
+            return raw
+        except ValueError as exc:
+            raise RequestFailure(422, f'Tham số {name} không hợp lệ', 'Ngày không tồn tại (định dạng YYYY-MM-DD).') from exc
+    raise RequestFailure(422, f'Tham số {name} không hợp lệ', 'Định dạng ngày phải là YYYY-MM-DD.')
 
 
 def _find_comments_for_term(rows: list[dict], term: str, label_filter: str = '', limit: int = 30) -> list[dict]:
@@ -950,7 +1170,24 @@ class TextSenseHandler(BaseHTTPRequestHandler):
         # Avoid writing user-provided comment text or CSV values into HTTP logs.
         pass
 
+    def _drain_small_body(self) -> None:
+        """Đọc bỏ body nhỏ còn sót trên socket trước khi trả lỗi sớm (tránh TCP RST trên Windows)."""
+        if self.command != 'POST':
+            return
+        if getattr(self, '_body_consumed', False):
+            return
+        raw_length = self.headers.get('Content-Length', '')
+        if raw_length.isascii() and raw_length.isdigit():
+            size = int(raw_length)
+            if 0 < size <= MAX_JSON_BYTES:
+                try:
+                    self.rfile.read(size)
+                except OSError:
+                    pass
+                self._body_consumed = True
+
     def _send(self, status: int, body: bytes, content_type: str, extra=None):
+        self._drain_small_body()
         self.send_response(status)
         self.send_header('Content-Type', content_type)
         self.send_header('Content-Length', str(len(body)))
@@ -972,7 +1209,7 @@ class TextSenseHandler(BaseHTTPRequestHandler):
         self._json(error.status, {'message': error.message, 'detail': error.detail,
                                   'retryable': error.retryable})
 
-    def _current_user_id(self) -> int | None:
+    def _raw_session_token(self) -> str | None:
         raw_cookie = self.headers.get('Cookie', '')
         if not raw_cookie:
             return None
@@ -982,15 +1219,47 @@ class TextSenseHandler(BaseHTTPRequestHandler):
         except Exception:
             return None
         morsel = cookie.get(SESSION_COOKIE_NAME)
-        if not morsel:
+        return morsel.value if morsel else None
+
+    def _current_user_id(self) -> int | None:
+        token = self._raw_session_token()
+        return _verify_session(token) if token else None
+
+    def _current_user(self) -> dict | None:
+        uid = self._current_user_id()
+        if uid is None:
             return None
-        return _verify_session(morsel.value)
+        user = get_user_by_id(uid)
+        if user is not None:
+            user['is_admin'] = _is_admin_user(user)
+        return user
+
+    def _is_https_request(self) -> bool:
+        return self.headers.get('X-Forwarded-Proto', '').strip().lower() == 'https'
 
     def _session_cookie_header(self, user_id: int | None) -> dict[str, str]:
+        secure_flag = '; Secure' if self._is_https_request() else ''
         if user_id is None:
-            return {'Set-Cookie': f'{SESSION_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0'}
+            return {'Set-Cookie': f'{SESSION_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax{secure_flag}; Max-Age=0'}
         token = _sign_session(user_id)
-        return {'Set-Cookie': f'{SESSION_COOKIE_NAME}={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800'}
+        return {'Set-Cookie': f'{SESSION_COOKIE_NAME}={token}; Path=/; HttpOnly; SameSite=Lax{secure_flag}; Max-Age={SESSION_TTL_SECONDS}'}
+
+    def _check_csrf(self) -> bool:
+        allowed = {f'http://127.0.0.1:{self.server.server_port}',
+                   f'http://localhost:{self.server.server_port}'}
+        sec_fetch = self.headers.get('Sec-Fetch-Site', '').strip().lower()
+        if sec_fetch == 'cross-site':
+            return False
+        origin = self.headers.get('Origin')
+        if origin and origin not in allowed:
+            return False
+        referer = self.headers.get('Referer')
+        if referer:
+            ref_parts = urlsplit(referer)
+            ref_origin = f'{ref_parts.scheme}://{ref_parts.netloc}'
+            if ref_origin not in allowed:
+                return False
+        return True
 
     def _read_bytes(self, maximum: int) -> bytes:
         raw_length = self.headers.get('Content-Length', '')
@@ -1003,6 +1272,7 @@ class TextSenseHandler(BaseHTTPRequestHandler):
         if size == 0:
             raise RequestFailure(422, 'Dữ liệu trống', 'Không có nội dung để xử lý.')
         raw = self.rfile.read(size)
+        self._body_consumed = True
         if len(raw) != size:
             raise RequestFailure(400, 'Không nhận đủ dữ liệu')
         return raw
@@ -1024,10 +1294,7 @@ class TextSenseHandler(BaseHTTPRequestHandler):
             raise RequestFailure(422, 'Không đọc được tệp', str(exc)) from exc
 
     def do_POST(self):
-        origin = self.headers.get('Origin')
-        allowed = {f'http://127.0.0.1:{self.server.server_port}',
-                   f'http://localhost:{self.server.server_port}'}
-        if origin and origin not in allowed:
+        if not self._check_csrf():
             self._json(403, {'message': 'Yêu cầu không cùng nguồn gốc.'})
             return
         parsed = urlsplit(self.path)
@@ -1052,6 +1319,7 @@ class TextSenseHandler(BaseHTTPRequestHandler):
                     raise RequestFailure(422, 'Không thể đăng ký', str(exc)) from exc
                 except RuntimeError as exc:
                     raise RequestFailure(503, 'Lỗi cơ sở dữ liệu', str(exc)) from exc
+                user['is_admin'] = _is_admin_user(user)
                 body = json.dumps({'status': 'ok', 'user': user}, ensure_ascii=False).encode('utf-8')
                 self._send(200, body, 'application/json; charset=utf-8', self._session_cookie_header(user['user_id']))
             elif parsed.path == '/api/auth/login':
@@ -1066,15 +1334,25 @@ class TextSenseHandler(BaseHTTPRequestHandler):
                     raise RequestFailure(422, 'Dữ liệu không hợp lệ')
                 username = str(payload.get('username', ''))
                 password = str(payload.get('password', ''))
+                client_ip = self.client_address[0] if self.client_address else '127.0.0.1'
+                if not _check_login_rate_limit(client_ip, username):
+                    raise RequestFailure(429, 'Quá nhiều lần đăng nhập sai',
+                                         'Tài khoản tạm khóa trong 5 phút để bảo vệ an toàn.')
                 try:
                     user = authenticate_user(username, password)
                 except RuntimeError as exc:
                     raise RequestFailure(503, 'Lỗi cơ sở dữ liệu', str(exc)) from exc
                 if not user:
+                    _record_login_failure(client_ip, username)
                     raise RequestFailure(401, 'Sai tên đăng nhập hoặc mật khẩu')
+                _clear_login_failures(client_ip, username)
+                user['is_admin'] = _is_admin_user(user)
                 body = json.dumps({'status': 'ok', 'user': user}, ensure_ascii=False).encode('utf-8')
                 self._send(200, body, 'application/json; charset=utf-8', self._session_cookie_header(user['user_id']))
             elif parsed.path == '/api/auth/logout':
+                raw_token = self._raw_session_token()
+                if raw_token:
+                    _revoke_session_token(raw_token)
                 body = json.dumps({'status': 'ok'}, ensure_ascii=False).encode('utf-8')
                 self._send(200, body, 'application/json; charset=utf-8', self._session_cookie_header(None))
             elif parsed.path == '/api/predict':
@@ -1135,11 +1413,24 @@ class TextSenseHandler(BaseHTTPRequestHandler):
                 if row.get('status') != 'ok':
                     raise RequestFailure(422, 'Không thể phân loại văn bản', row.get('status', 'Dữ liệu không hợp lệ'))
                 code = int(row['predicted_label'])
+                ct_info = None
+                if code == 1:
+                    try:
+                        ct_list = predict_content_types([text_stripped], [1])
+                        ct_info = ct_list[0] if ct_list else None
+                    except Exception:
+                        ct_info = None
+                try:
+                    expl = explain_prediction(get_model_path(), text_stripped)
+                except Exception:
+                    expl = None
                 proc_time = round(time.perf_counter() - t0, 6)
                 self._json(200, {
                     'success': True,
                     'prediction': code,
                     'label': FRIENDLY_LABELS[code],
+                    'content_type': ct_info,
+                    'explanation': expl,
                     'probability': row.get('probability'),
                     'threshold': row.get('threshold'),
                     'processing_time': proc_time,
@@ -1178,6 +1469,8 @@ class TextSenseHandler(BaseHTTPRequestHandler):
                     raise RequestFailure(422, 'Nội dung không phù hợp', 'Bình luận cần có từ 1 đến 2.000 ký tự.')
                 self._json(200, analyze_sentence_breakdown(text))
             elif parsed.path == '/api/feedback':
+                if user_id is None:
+                    raise RequestFailure(401, 'Yêu cầu đăng nhập', 'Vui lòng đăng nhập để gửi báo cáo kết quả sai.')
                 if self.headers.get('Content-Type', '').split(';', 1)[0].lower() != 'application/json':
                     raise RequestFailure(415, 'Cần dữ liệu JSON')
                 raw = self._read_bytes(MAX_JSON_BYTES)
@@ -1198,15 +1491,18 @@ class TextSenseHandler(BaseHTTPRequestHandler):
                 prediction_id = payload.get('prediction_id')
                 if not suggested_label or not prediction:
                     raise RequestFailure(422, 'Thiếu thông tin nhãn', 'Vui lòng chọn nhãn đề xuất trước khi gửi.')
+                parsed_batch_id = int(batch_id) if batch_id is not None and str(batch_id).isdigit() else None
+                parsed_row_num = int(row_number) if row_number is not None and str(row_number).isdigit() else None
+                parsed_pred_id = int(prediction_id) if prediction_id is not None and str(prediction_id).isdigit() else None
                 feedback_id = record_user_feedback(
                     source_name=source,
                     model_prediction=prediction,
                     suggested_label=suggested_label,
                     user_note=note,
                     input_text=text,
-                    batch_id=int(batch_id) if batch_id is not None and str(batch_id).isdigit() else None,
-                    row_number=int(row_number) if row_number is not None and str(row_number).isdigit() else None,
-                    prediction_id=int(prediction_id) if prediction_id is not None and str(prediction_id).isdigit() else None,
+                    batch_id=parsed_batch_id,
+                    row_number=parsed_row_num,
+                    prediction_id=parsed_pred_id,
                     reason_category=reason_category,
                     user_id=user_id,
                 )
@@ -1226,6 +1522,11 @@ class TextSenseHandler(BaseHTTPRequestHandler):
                     'message': 'Đã lưu báo cáo kết quả sai vào SQL Server.'
                 })
             elif parsed.path == '/api/feedback/status':
+                current_user = self._current_user()
+                if current_user is None:
+                    raise RequestFailure(401, 'Yêu cầu đăng nhập', 'Vui lòng đăng nhập bằng tài khoản quản trị để duyệt báo cáo.')
+                if not current_user.get('is_admin'):
+                    raise RequestFailure(403, 'Không đủ quyền', 'Chỉ quản trị viên (TEXTSENSE_ADMIN_USERS) mới được cập nhật trạng thái xử lý báo cáo.')
                 if self.headers.get('Content-Type', '').split(';', 1)[0].lower() != 'application/json':
                     raise RequestFailure(415, 'Cần dữ liệu JSON')
                 raw = self._read_bytes(MAX_JSON_BYTES)
@@ -1235,14 +1536,14 @@ class TextSenseHandler(BaseHTTPRequestHandler):
                     raise RequestFailure(400, 'JSON không hợp lệ') from exc
                 fb_id = payload.get('feedback_id') if isinstance(payload, dict) else None
                 new_status = str(payload.get('review_status', '')).strip() if isinstance(payload, dict) else ''
-                if not fb_id or not str(fb_id).isdigit():
+                if fb_id is None or isinstance(fb_id, bool) or not str(fb_id).isdigit():
                     raise RequestFailure(422, 'Thiếu mã báo cáo hợp lệ.')
                 try:
-                    ok = update_feedback_status(int(fb_id), new_status)
+                    ok = update_feedback_status(int(fb_id), new_status, owner_user_id=None)
                 except ValueError as exc:
                     raise RequestFailure(422, str(exc)) from exc
                 if not ok:
-                    self._json(503, {'status': 'error', 'message': 'Không thể cập nhật trạng thái trên SQL Server.'})
+                    self._json(404, {'status': 'error', 'message': 'Không tìm thấy mã báo cáo cần cập nhật.'})
                     return
                 self._json(200, {'status': 'ok', 'feedback_id': int(fb_id), 'review_status': new_status})
             elif parsed.path == '/api/columns':
@@ -1295,8 +1596,15 @@ class TextSenseHandler(BaseHTTPRequestHandler):
                                          'Hãy chọn cột chứa nội dung, ví dụ clean_text, clean_comment hoặc text.')
                 if MODEL_TASK != 'binary':
                     raise RequestFailure(409, 'Mô hình web chưa đúng chế độ', 'Hãy huấn luyện --task binary.')
-                results = predict(get_model_path(), frame[column].fillna('').astype(str).tolist())
+                raw_text_list = frame[column].fillna('').astype(str).tolist()
+                results = predict(get_model_path(), raw_text_list)
                 codes = [row['predicted_label'] for row in results]
+                try:
+                    content_types = predict_content_types(raw_text_list, codes)
+                except Exception:
+                    content_types = [None] * len(codes)
+                for row, ct in zip(results, content_types):
+                    row['content_type'] = ct
                 result_values = [str(int(code)) if code is not None else '' for code in codes]
                 if RESULT_COLUMN in frame.columns or RESULT_NAME_COLUMN in frame.columns or 'Tên nhãn proxy TextSense' in frame.columns:
                     raise RequestFailure(422, 'Tệp đã có cột kết quả TextSense',
@@ -1305,6 +1613,10 @@ class TextSenseHandler(BaseHTTPRequestHandler):
                 output[RESULT_NAME_COLUMN] = [
                     ('Có nội dung tiêu cực' if code == 1 else 'Không phát hiện nội dung tiêu cực') if code is not None else ''
                     for code in codes
+                ]
+                output[RESULT_TYPE_COLUMN] = [
+                    (ct['code'] if isinstance(ct, dict) and ct.get('code') else '')
+                    for ct in content_types
                 ]
                 output[RESULT_COLUMN] = result_values
                 nonnegative_count = sum(code == 0 for code in codes)
@@ -1317,7 +1629,7 @@ class TextSenseHandler(BaseHTTPRequestHandler):
                 summary['batch_id'] = history_id
                 summary['filename'] = filename
                 summary['column'] = column
-                _store_last_batch_cache(history_id, filename, frame, column, results, summary)
+                _store_user_batch_cache(user_id, history_id, filename, frame, column, results, summary)
                 data = safe_csv_bytes(output)
                 self._send(200, data, 'text/csv; charset=utf-8', {
                     'Content-Disposition': 'attachment; filename="TextSense-ket-qua.csv"',
@@ -1333,7 +1645,7 @@ class TextSenseHandler(BaseHTTPRequestHandler):
                     raise RequestFailure(415, 'Định dạng dữ liệu không phù hợp')
                 raw = self._read_bytes(MAX_RESULT_BYTES)
                 try:
-                    excel = result_csv_to_xlsx(raw)
+                    excel = result_csv_to_xlsx(raw, user_id=user_id)
                 except (ValueError, csv.Error) as exc:
                     raise RequestFailure(422, 'Không tạo được tệp Excel', str(exc)) from exc
                 self._send(200, excel, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', {
@@ -1355,11 +1667,11 @@ class TextSenseHandler(BaseHTTPRequestHandler):
                              'max_text_chars': MAX_TEXT_CHARS})
             return
         if parsed.path == '/api/auth/me':
-            uid = self._current_user_id()
-            user = get_user_by_id(uid) if uid is not None else None
+            user = self._current_user()
             self._json(200, {
                 'authenticated': user is not None,
                 'user': user,
+                'is_admin': bool(user and user.get('is_admin')),
                 'google_enabled': bool(GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET),
             })
             return
@@ -1425,11 +1737,14 @@ class TextSenseHandler(BaseHTTPRequestHandler):
                 )
                 with urlopen(info_req, timeout=10) as resp:
                     info = json.loads(resp.read().decode('utf-8'))
+                if info.get('email_verified') is not True:
+                    self._send(403, b'Google account email is not verified.', 'text/plain; charset=utf-8')
+                    return
                 email = str(info.get('email', '')).strip()
                 name = str(info.get('name', '')).strip() or email.split('@')[0]
                 user = upsert_oauth_user(email, name, 'google')
-            except Exception as exc:
-                self._send(500, f'OAuth login failed: {exc}'.encode('utf-8'), 'text/plain; charset=utf-8')
+            except Exception:
+                self._send(500, b'OAuth login failed.', 'text/plain; charset=utf-8')
                 return
             self.send_response(302)
             self.send_header('Location', '/')
@@ -1490,6 +1805,8 @@ class TextSenseHandler(BaseHTTPRequestHandler):
                 'sklearn_version': card.get('sklearn_version'),
                 'validation_metrics': val_m,
                 'test_metrics': test_m,
+                'model_comparison_validation': card.get('model_comparison_validation') or [],
+                'content_type_model': card.get('content_type_model'),
                 'bootstrap_confidence_intervals': card.get('bootstrap_confidence_intervals'),
                 'subgroup_evaluation': card.get('subgroup_evaluation'),
                 'external_evaluation': ext,
@@ -1518,74 +1835,113 @@ class TextSenseHandler(BaseHTTPRequestHandler):
             })
             return
         if parsed.path == '/api/history/batches':
+            uid = self._current_user_id()
+            if uid is None:
+                self._json(401, {'available': False, 'auth_required': True, 'batches': [],
+                                 'message': 'Vui lòng đăng nhập để xem lịch sử phiên phân tích.'})
+                return
             params = parse_qs(parsed.query, keep_blank_values=True)
-            limit = int(params.get('limit', ['50'])[0] or 50)
+            try:
+                limit = _parse_int_param(params, 'limit', default=50, min_val=1, max_val=500)
+            except RequestFailure as exc:
+                self._fail(exc)
+                return
             sql_st = sql_server_status()
             if not sql_st.get('available'):
                 self._json(503, {'available': False, 'batches': [], 'message': sql_st.get('message', 'Chưa kết nối SQL Server.')})
                 return
             try:
-                batches = list_prediction_batches(limit=limit, user_id=self._current_user_id())
+                batches = list_prediction_batches(limit=limit, user_id=uid)
                 self._json(200, {'available': True, 'batches': batches})
-            except Exception as exc:
-                self._json(503, {'available': False, 'batches': [], 'message': f'Không truy vấn được SQL Server: {exc}'})
+            except Exception:
+                self._json(503, {'available': False, 'batches': [], 'message': 'Không truy vấn được SQL Server.'})
             return
         if parsed.path == '/api/history/predictions':
+            uid = self._current_user_id()
+            if uid is None:
+                self._json(401, {'available': False, 'auth_required': True, 'items': [], 'total': 0,
+                                 'message': 'Vui lòng đăng nhập để xem lịch sử dự đoán.'})
+                return
             params = parse_qs(parsed.query, keep_blank_values=True)
-            batch_raw = params.get('batch_id', [''])[0].strip()
-            batch_id = int(batch_raw) if batch_raw.isdigit() else None
+            try:
+                batch_id = _parse_int_param(params, 'batch_id', default=None, min_val=1)
+                page = _parse_int_param(params, 'page', default=1, min_val=1, max_val=100000)
+                page_size = _parse_int_param(params, 'page_size', default=15, min_val=1, max_val=100)
+                date_from = _parse_date_param(params, 'date_from')
+                date_to = _parse_date_param(params, 'date_to')
+            except RequestFailure as exc:
+                self._fail(exc)
+                return
             label_filter = params.get('label', [''])[0].strip()
+            if label_filter and label_filter not in ('0', '1', 'invalid'):
+                self._fail(RequestFailure(422, 'Tham số label không hợp lệ', 'Chỉ chấp nhận 0, 1 hoặc invalid.'))
+                return
             search = params.get('search', [''])[0].strip()
-            date_from = params.get('date_from', [''])[0].strip()
-            date_to = params.get('date_to', [''])[0].strip()
-            page = int(params.get('page', ['1'])[0] or 1)
-            page_size = int(params.get('page_size', ['15'])[0] or 15)
             data = query_predictions_paginated(
                 batch_id=batch_id, label_filter=label_filter, search=search,
                 date_from=date_from, date_to=date_to, page=page, page_size=page_size,
-                user_id=self._current_user_id(),
+                user_id=uid,
             )
             self._json(200 if data.get('available') else 503, data)
             return
         if parsed.path == '/api/feedback':
+            current_user = self._current_user()
+            if current_user is None:
+                self._json(401, {'available': False, 'auth_required': True, 'items': [], 'total': 0, 'counts': {},
+                                 'message': 'Vui lòng đăng nhập để xem danh sách báo cáo sai.'})
+                return
             params = parse_qs(parsed.query, keep_blank_values=True)
+            try:
+                page = _parse_int_param(params, 'page', default=1, min_val=1, max_val=100000)
+                page_size = _parse_int_param(params, 'page_size', default=15, min_val=1, max_val=100)
+            except RequestFailure as exc:
+                self._fail(exc)
+                return
             status_filter = params.get('status', [''])[0].strip()
             reason_filter = params.get('reason', [''])[0].strip()
             search = params.get('search', [''])[0].strip()
-            page = int(params.get('page', ['1'])[0] or 1)
-            page_size = int(params.get('page_size', ['15'])[0] or 15)
             data = list_user_feedback(
                 status_filter=status_filter, reason_filter=reason_filter,
                 search=search, page=page, page_size=page_size,
-                user_id=self._current_user_id(),
+                user_id=current_user['user_id'],
+                all_users=bool(current_user.get('is_admin')),
             )
+            data['is_admin'] = bool(current_user.get('is_admin'))
             self._json(200 if data.get('available') else 503, data)
             return
         if parsed.path == '/api/stats':
+            uid = self._current_user_id()
+            if uid is None:
+                self._json(401, {'available': False, 'auth_required': True, 'summary': None,
+                                 'message': 'Vui lòng đăng nhập để xem thống kê các phiên đã lưu.'})
+                return
             params = parse_qs(parsed.query, keep_blank_values=True)
-            batch_raw = params.get('batch_id', [''])[0].strip()
-            batch_id = int(batch_raw) if batch_raw.isdigit() else None
-            with _LAST_BATCH_LOCK:
-                cached = _LAST_BATCH_CACHE
+            try:
+                batch_id = _parse_int_param(params, 'batch_id', default=None, min_val=1)
+            except RequestFailure as exc:
+                self._fail(exc)
+                return
             if batch_id is None:
+                cached = _get_latest_user_batch_cache(uid)
                 if cached is not None:
                     self._json(200, {'available': True, 'source': 'current_session', 'summary': cached['summary']})
                     return
                 try:
-                    batches = list_prediction_batches(limit=1)
+                    batches = list_prediction_batches(limit=1, user_id=uid)
                 except Exception:
                     batches = []
                 if not batches:
                     self._json(200, {'available': False, 'summary': None, 'message': 'Chưa có dữ liệu phân tích nào.'})
                     return
                 batch_id = batches[0]['id']
-            if cached is not None and cached.get('batch_id') == batch_id:
+            cached = _get_user_batch_cache(uid, batch_id)
+            if cached is not None:
                 self._json(200, {'available': True, 'source': 'cache', 'summary': cached['summary']})
                 return
             try:
-                rows = get_predictions(batch_id, user_id=self._current_user_id())
-            except Exception as exc:
-                self._json(503, {'available': False, 'message': f'Không truy vấn được SQL Server: {exc}'})
+                rows = get_predictions(batch_id, user_id=uid)
+            except Exception:
+                self._json(503, {'available': False, 'message': 'Không truy vấn được SQL Server.'})
                 return
             if not rows:
                 self._json(404, {'available': False, 'message': 'Không tìm thấy dữ liệu cho phiên phân tích đã chọn.'})
@@ -1602,17 +1958,24 @@ class TextSenseHandler(BaseHTTPRequestHandler):
             self._json(200, {'available': True, 'source': 'sql_server', 'summary': summary})
             return
         if parsed.path == '/api/stats/term-comments':
+            uid = self._current_user_id()
+            if uid is None:
+                self._json(401, {'term': '', 'comments': [], 'auth_required': True,
+                                 'message': 'Vui lòng đăng nhập để tra cứu bình luận theo từ khóa.'})
+                return
             params = parse_qs(parsed.query, keep_blank_values=True)
             term = params.get('term', [''])[0].strip()
             label_filter = params.get('label', [''])[0].strip()
-            batch_raw = params.get('batch_id', [''])[0].strip()
-            batch_id = int(batch_raw) if batch_raw.isdigit() else None
+            try:
+                batch_id = _parse_int_param(params, 'batch_id', default=None, min_val=1)
+            except RequestFailure as exc:
+                self._fail(exc)
+                return
             if not term:
                 self._json(200, {'term': '', 'comments': []})
                 return
-            with _LAST_BATCH_LOCK:
-                cached = _LAST_BATCH_CACHE
-            if cached is not None and (batch_id is None or cached.get('batch_id') == batch_id):
+            cached = _get_user_batch_cache(uid, batch_id) if batch_id is not None else _get_latest_user_batch_cache(uid)
+            if cached is not None:
                 rows = [
                     {
                         'row_number': i + 1,
@@ -1626,11 +1989,11 @@ class TextSenseHandler(BaseHTTPRequestHandler):
                 return
             if batch_id is not None:
                 try:
-                    rows = get_predictions(batch_id, user_id=self._current_user_id())
+                    rows = get_predictions(batch_id, user_id=uid)
                     self._json(200, {'term': term, 'comments': _find_comments_for_term(rows, term, label_filter)})
                     return
-                except Exception as exc:
-                    self._json(503, {'term': term, 'comments': [], 'message': str(exc)})
+                except Exception:
+                    self._json(503, {'term': term, 'comments': [], 'message': 'Không truy vấn được SQL Server.'})
                     return
             self._json(200, {'term': term, 'comments': []})
             return
