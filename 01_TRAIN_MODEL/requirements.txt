@@ -1,0 +1,15 @@
+# Python 3.12.10 – Thư viện thực tế được import trong 01_TRAIN_MODEL/Master_Project.ipynb
+--extra-index-url https://download.pytorch.org/whl/cpu
+pandas==3.1.2
+numpy==2.5.5
+scikit-learn==1.9.1
+imbalanced-learn==0.14.2
+joblib==1.6.0
+torch==2.15.0+cpu
+matplotlib==3.11.2
+seaborn==0.13.2
+wordcloud==1.9.6
+jsonschema==4.26.0
+pyodbc==5.5.0
+SQLAlchemy==2.1.9
+openpyxl==3.1.5
