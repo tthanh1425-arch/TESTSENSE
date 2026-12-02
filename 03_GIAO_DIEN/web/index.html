@@ -162,9 +162,16 @@
                 <span class="result-label" id="result-label">Kết quả phân loại</span>
                 <h3 id="result-title" tabindex="-1"></h3>
                 <p id="result-confidence" class="result-confidence" hidden></p>
+                <div id="result-prob-bar" class="prob-bar-wrap" hidden>
+                  <div class="prob-bar-track" aria-hidden="true">
+                    <div id="result-prob-fill" class="prob-bar-fill"></div>
+                    <div id="result-prob-threshold" class="prob-bar-threshold" title="Ngưỡng quyết định (0.1881)"></div>
+                  </div>
+                  <p id="result-meta-line" class="result-meta-line"></p>
+                </div>
                 <p id="result-detail" class="intro"></p>
                 <p id="result-sentence-summary" class="result-sentence-summary" hidden></p>
-                <p id="result-disclaimer" class="result-disclaimer" style="margin-top:8px;font-size:0.85rem;opacity:0.8;">Lưu ý: Nhãn phân loại dựa trên cảm xúc văn bản từ dữ liệu huấn luyện tiếng Anh, không xác nhận hành vi phân biệt đối xử hay xúc phạm tuyệt đối.</p>
+                <p id="result-disclaimer" class="result-disclaimer" style="margin-top:8px;font-size:0.85rem;opacity:0.85;">TextSense là công cụ hỗ trợ phát hiện nội dung có khả năng mang tính phân biệt chủng tộc hoặc giới tính. Xác suất dự đoán chưa được hiệu chuẩn và chỉ mang tính tham khảo hỗ trợ kiểm duyệt, không thay thế đánh giá của con người.</p>
               </div>
 
               <p id="history-warning" class="history-warning" role="status" hidden>
@@ -688,40 +695,50 @@
       </div>
     </section>
 
-    <!-- MÔ HÌNH -->
+    <!-- MÔ HÌNH (Đọc trực tiếp từ 01_TRAIN_MODEL/model_card.json qua /api/model-info) -->
     <section id="thong-tin-mo-hinh" class="section-block shell" aria-labelledby="model-section-title">
       <div class="section-heading">
         <div>
-          <h2 id="model-section-title">Thông tin mô hình</h2>
-          <p class="section-subtitle">Kiến trúc và quy trình tiền xử lý của mô hình phân tích cảm xúc.</p>
+          <h2 id="model-section-title">Thông tin mô hình (Model Card)</h2>
+          <p class="section-subtitle">Toàn bộ chỉ số và giới hạn được đọc trực tiếp từ <code>model_card.json</code>.</p>
         </div>
       </div>
 
       <div class="model-info-grid">
         <article class="surface">
-          <h3>Phương pháp &amp; Tham số</h3>
+          <h3>Kiến trúc &amp; Cấu hình</h3>
           <ul class="info-list">
-            <li><strong>Biểu diễn văn bản:</strong> TF-IDF (<code>max_features = 40.000</code>,
-              <code>ngram_range = (1, 2)</code>, <code>min_df = 2</code>, <code>sublinear_tf = True</code>).
-            </li>
-            <li><strong>Bộ phân loại (E3 Đa miền):</strong> LinearSVC (<code>C = 0.5</code>, trọng số nguồn
-              <code>r = 0.15</code> trên 533.314 mẫu chính trị + Sentiment140, ngưỡng quyết định
-              <code>threshold = -0.1916</code> chọn trên Validation).
-            </li>
-            <li><strong>Phân loại nhị phân:</strong> Nhãn <code>1</code> (Có nội dung tiêu cực) và Nhãn <code>0</code>
-              (Không phát hiện nội dung tiêu cực, gồm tích cực và trung tính).</li>
+            <li><strong>Mô hình:</strong> <span id="mi-model-name">Đang tải…</span> (<code id="mi-model-version">…</code>)</li>
+            <li><strong>Thuật toán:</strong> <span id="mi-algo">Đang tải…</span></li>
+            <li><strong>Bộ dữ liệu huấn luyện:</strong> <span id="mi-dataset">Đang tải…</span></li>
+            <li><strong>Ngưỡng quyết định:</strong> <code id="mi-threshold">…</code> (chọn trên Validation, xác suất chưa hiệu chuẩn)</li>
+            <li><strong>Ngày huấn luyện:</strong> <span id="mi-training-date">…</span></li>
           </ul>
         </article>
 
         <article class="surface">
-          <h3>Tiền xử lý văn bản (chuẩn v4 + phủ định)</h3>
-          <ul class="info-list">
-            <li>Chuẩn hóa Unicode NFKC, giải mã HTML entities (<code>&amp;amp;</code>, <code>&amp;quot;</code>…) và dấu nháy đơn.</li>
-            <li>Loại bỏ tiền tố <code>RT @handle</code> ở đầu bình luận và đường dẫn URL.</li>
-            <li>Chuyển chữ thường (<code>casefold</code>), chuẩn hóa viết tắt phủ định ngữ cảnh
-              (<code>cant → can not</code>, <code>don t → do not</code>…) và sinh đặc trưng phủ định <code>not_</code> (<code>window = 3</code>).</li>
-            <li>Tách dấu câu, thay dấu gạch dưới bằng khoảng trắng và chuẩn hóa khoảng trắng.</li>
+          <h3>Chỉ số đánh giá HateXplain Test</h3>
+          <div id="mi-test-metrics" class="info-list">Đang tải chỉ số từ model_card.json…</div>
+        </article>
+
+        <article class="surface">
+          <h3>Kiểm thử ngoài MLMA English</h3>
+          <div id="mi-mlma-metrics" class="info-list">Đang tải kết quả MLMA…</div>
+        </article>
+
+        <article class="surface">
+          <h3>Quy trình tiền xử lý (<code>normalize_text</code>)</h3>
+          <ul id="mi-prep-steps" class="info-list">
+            <li>Đang tải các bước tiền xử lý…</li>
           </ul>
+        </article>
+
+        <article class="surface" style="grid-column: 1 / -1;">
+          <h3>Giới hạn mô hình &amp; Lưu ý kiểm duyệt</h3>
+          <ul id="mi-limitations" class="info-list">
+            <li>Đang tải danh sách giới hạn…</li>
+          </ul>
+          <p id="mi-ethics" class="intro" style="margin-top: 10px;"></p>
         </article>
       </div>
     </section>

@@ -16,6 +16,7 @@ import os
 import re
 import secrets
 import threading
+import time
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO, StringIO, TextIOWrapper
@@ -45,16 +46,26 @@ from database import (
     update_feedback_status,
     upsert_oauth_user,
 )
-from predict import MAX_TEXT_CHARS as PREDICT_MAX_CHARS, URL_PATTERN, normalize_text, predict, vietnamese_warning
+from predict import MAX_TEXT_CHARS as PREDICT_MAX_CHARS, URL_PATTERN, load_artifact, normalize_text, predict, vietnamese_warning
 from predict import OUTPUT
 
 BASE_DIR = Path(__file__).resolve().parent
 WEB_DIR = (BASE_DIR / 'web').resolve()
 MODEL_TASK = 'binary'
-_E3_MODEL_PATH = BASE_DIR.parent / '01_TRAIN_MODEL' / 'experiments' / 'E3' / 'model.joblib'
-MODEL_PATH = _E3_MODEL_PATH if _E3_MODEL_PATH.is_file() else (OUTPUT / f'{MODEL_TASK}_linear_svm.joblib')
-METRICS_PATH = OUTPUT / f'{MODEL_TASK}_metrics.json'
+MODEL_PATH = OUTPUT / 'best_model.joblib'
+MODEL_CARD_PATH = BASE_DIR.parent / '01_TRAIN_MODEL' / 'model_card.json'
+METRICS_PATH = MODEL_CARD_PATH
 DEFAULT_PORT = int(os.environ.get('TEXTSENSE_PORT', '8502'))
+FRIENDLY_LABELS = {
+    0: 'Chưa phát hiện: Chưa phát hiện dấu hiệu phản cảm theo ngưỡng',
+    1: 'Cần xem xét: Có dấu hiệu phản cảm',
+}
+MODERATION_NOTICE = (
+    'TextSense là công cụ hỗ trợ phát hiện nội dung có khả năng mang tính phân biệt chủng tộc hoặc giới tính. '
+    'Xác suất dự đoán chưa được hiệu chuẩn và chỉ mang tính tham khảo hỗ trợ kiểm duyệt, không thay thế đánh giá của con người.'
+)
+_MODEL_LOAD_ERROR: str | None = None
+_MODEL_PRELOAD_TIME: float | None = None
 MAX_CSV_BYTES = 100 * 1024 * 1024
 MAX_CSV_ROWS = 300_000
 MAX_RESULT_BYTES = 220 * 1024 * 1024
@@ -752,10 +763,27 @@ def safe_csv_bytes(frame: pd.DataFrame) -> bytes:
     return output.to_csv(index=False).encode('utf-8-sig')
 
 
+def preload_model() -> bool:
+    """Nạp mô hình một lần duy nhất khi khởi động backend (cache trong predict.load_artifact)."""
+    global _MODEL_LOAD_ERROR, _MODEL_PRELOAD_TIME
+    t0 = time.perf_counter()
+    try:
+        load_artifact(MODEL_PATH)
+        _MODEL_PRELOAD_TIME = round(time.perf_counter() - t0, 4)
+        _MODEL_LOAD_ERROR = None
+        return True
+    except FileNotFoundError:
+        _MODEL_LOAD_ERROR = 'Không tìm thấy tệp mô hình đã huấn luyện.'
+        return False
+    except Exception:
+        _MODEL_LOAD_ERROR = 'Không thể khởi tạo mô hình từ tệp artifact.'
+        return False
+
+
 def get_model_path() -> Path:
     if not MODEL_PATH.is_file():
         raise RequestFailure(503, 'Chưa có mô hình sẵn sàng',
-                             'Hãy chạy notebook huấn luyện trong 01_TRAIN_MODEL rồi khởi động lại ứng dụng.')
+                             'Không tìm thấy tệp mô hình đã huấn luyện. Hãy kiểm tra lại 01_TRAIN_MODEL/outputs.')
     return MODEL_PATH
 
 
@@ -819,7 +847,8 @@ def analyze_sentence_breakdown(text: str) -> dict:
 def infer_comment(input_value: str) -> dict:
     if MODEL_TASK != 'binary':
         raise RequestFailure(409, 'Giao diện web hiện dành cho mô hình nhị phân',
-                             'Hãy train --task binary để sử dụng nhãn 0/1 trên giao diện này.')
+                             'Hãy sử dụng mô hình phân loại nhị phân 0/1 trên giao diện này.')
+    t0 = time.perf_counter()
     text = input_value.strip()
     if not text:
         raise RequestFailure(422, 'Chưa có nội dung', 'Hãy dán nội dung bình luận để phân tích.')
@@ -828,7 +857,12 @@ def infer_comment(input_value: str) -> dict:
                              'Hãy mở liên kết và dán riêng phần văn bản cần phân tích.')
     if len(text) > MAX_TEXT_CHARS:
         raise RequestFailure(413, 'Văn bản vượt giới hạn', f'Mỗi bình luận tối đa {MAX_TEXT_CHARS:,} ký tự.')
-    result = predict(get_model_path(), [text])[0]
+    try:
+        result = predict(get_model_path(), [text])[0]
+    except RequestFailure:
+        raise
+    except Exception as exc:
+        raise RequestFailure(503, 'Không thể khởi tạo mô hình', 'Vui lòng kiểm tra lại tệp mô hình đã huấn luyện.') from exc
     if result['status'] != 'ok':
         raise RequestFailure(422, 'Không thể phân loại văn bản', result['status'])
     code = int(result['predicted_label'])
@@ -842,21 +876,26 @@ def infer_comment(input_value: str) -> dict:
         final_code = 0
         final_label = 'nonnegative'
         final_label_name = 'Không phát hiện nội dung tiêu cực'
+    probability = result.get('probability')
     decision_score = result.get('decision_score')
-    decision_threshold = result.get('decision_threshold', 0.0)
-    confidence = None
-    if decision_score is not None:
-        margin = abs(float(decision_score) - float(decision_threshold))
-        confidence = round(1.0 / (1.0 + math.exp(-margin)), 4)
+    threshold = result.get('threshold', result.get('decision_threshold'))
+    score_type = result.get('score_type', 'predict_proba')
+    processing_time = round(time.perf_counter() - t0, 6)
     return {
         'label': final_label,
         'code': final_code,
         'label_name': final_label_name,
+        'detection_status': FRIENDLY_LABELS[final_code],
         'text': text,
         'status': 'ok',
-        'confidence': confidence,
+        'probability': float(probability) if probability is not None else None,
+        'threshold': float(threshold) if threshold is not None else None,
+        'confidence': float(probability) if probability is not None else None,
         'decision_score': float(decision_score) if decision_score is not None else None,
-        'decision_threshold': float(decision_threshold) if decision_score is not None else None,
+        'decision_threshold': float(threshold) if threshold is not None else None,
+        'score_type': score_type,
+        'processing_time': processing_time,
+        'message': MODERATION_NOTICE,
         'analyzed_at': datetime.now(timezone.utc).isoformat(),
         'sentence_analysis': sentence_analysis,
     }
@@ -1038,6 +1077,74 @@ class TextSenseHandler(BaseHTTPRequestHandler):
             elif parsed.path == '/api/auth/logout':
                 body = json.dumps({'status': 'ok'}, ensure_ascii=False).encode('utf-8')
                 self._send(200, body, 'application/json; charset=utf-8', self._session_cookie_header(None))
+            elif parsed.path == '/api/predict':
+                if self.headers.get('Content-Type', '').split(';', 1)[0].lower() != 'application/json':
+                    raise RequestFailure(415, 'Cần dữ liệu JSON')
+                raw = self._read_bytes(MAX_JSON_BYTES)
+                try:
+                    payload = json.loads(raw)
+                except (ValueError, UnicodeError) as exc:
+                    raise RequestFailure(400, 'JSON không hợp lệ') from exc
+                if not isinstance(payload, dict):
+                    raise RequestFailure(422, 'Dữ liệu không hợp lệ', 'Payload JSON phải là đối tượng.')
+                t0 = time.perf_counter()
+                if 'texts' in payload:
+                    texts = payload.get('texts')
+                    if not isinstance(texts, list) or not texts or len(texts) > 500 or not all(isinstance(x, str) for x in texts):
+                        raise RequestFailure(422, 'Danh sách văn bản không hợp lệ', 'Trường texts phải là mảng 1–500 chuỗi ký tự.')
+                    try:
+                        rows = predict(get_model_path(), texts)
+                    except RequestFailure:
+                        raise
+                    except Exception as exc:
+                        raise RequestFailure(503, 'Không thể khởi tạo mô hình', 'Vui lòng kiểm tra lại tệp mô hình đã huấn luyện.') from exc
+                    proc_time = round(time.perf_counter() - t0, 6)
+                    thr = rows[0].get('threshold') if rows else None
+                    items = []
+                    for r in rows:
+                        code = r.get('predicted_label')
+                        items.append({
+                            'prediction': code,
+                            'label': FRIENDLY_LABELS[code] if code in FRIENDLY_LABELS else None,
+                            'probability': r.get('probability'),
+                            'status': r.get('status'),
+                        })
+                    self._json(200, {
+                        'success': True,
+                        'count': len(items),
+                        'threshold': thr,
+                        'processing_time': proc_time,
+                        'results': items,
+                        'message': MODERATION_NOTICE,
+                    })
+                    return
+                text_val = payload.get('text')
+                if not isinstance(text_val, str):
+                    raise RequestFailure(422, 'Thiếu trường text', 'Trường text là bắt buộc và phải là chuỗi ký tự.')
+                text_stripped = text_val.strip()
+                if not text_stripped:
+                    raise RequestFailure(422, 'Văn bản rỗng', 'Vui lòng nhập nội dung cần phân tích.')
+                if len(text_stripped) > MAX_TEXT_CHARS:
+                    raise RequestFailure(413, 'Văn bản vượt giới hạn', f'Mỗi văn bản tối đa {MAX_TEXT_CHARS:,} ký tự.')
+                try:
+                    row = predict(get_model_path(), [text_stripped])[0]
+                except RequestFailure:
+                    raise
+                except Exception as exc:
+                    raise RequestFailure(503, 'Không thể khởi tạo mô hình', 'Vui lòng kiểm tra lại tệp mô hình đã huấn luyện.') from exc
+                if row.get('status') != 'ok':
+                    raise RequestFailure(422, 'Không thể phân loại văn bản', row.get('status', 'Dữ liệu không hợp lệ'))
+                code = int(row['predicted_label'])
+                proc_time = round(time.perf_counter() - t0, 6)
+                self._json(200, {
+                    'success': True,
+                    'prediction': code,
+                    'label': FRIENDLY_LABELS[code],
+                    'probability': row.get('probability'),
+                    'threshold': row.get('threshold'),
+                    'processing_time': proc_time,
+                    'message': MODERATION_NOTICE,
+                })
             elif parsed.path == '/api/analyze':
                 if self.headers.get('Content-Type', '').split(';', 1)[0].lower() != 'application/json':
                     raise RequestFailure(415, 'Cần dữ liệu JSON')
@@ -1332,87 +1439,82 @@ class TextSenseHandler(BaseHTTPRequestHandler):
             return
         if parsed.path == '/api/health':
             sql_status = sql_server_status()
-            self._json(200, {'status': 'ok', 'model_present': MODEL_PATH.is_file(),
-                             'model_filename': MODEL_PATH.name, 'task': MODEL_TASK,
-                             'sql_server': sql_status,
-                             'history_storage': 'SQL Server',
-                             'label_names': {'0': 'Không phát hiện nội dung tiêu cực', '1': 'Có nội dung tiêu cực'}})
+            model_loaded = False
+            model_name = None
+            threshold = None
+            if MODEL_PATH.is_file():
+                try:
+                    art = load_artifact(MODEL_PATH)
+                    model_loaded = True
+                    model_name = art.get('model_name')
+                    threshold = art.get('threshold')
+                except Exception:
+                    model_loaded = False
+            self._json(200, {
+                'status': 'ok',
+                'model_present': MODEL_PATH.is_file(),
+                'model_loaded': model_loaded,
+                'model_name': model_name,
+                'threshold': threshold,
+                'model_card_present': MODEL_CARD_PATH.is_file(),
+                'offline_ready': model_loaded,
+                'task': MODEL_TASK,
+                'sql_server': sql_status,
+                'history_storage': 'SQL Server',
+                'label_names': {'0': FRIENDLY_LABELS[0], '1': FRIENDLY_LABELS[1]},
+            })
             return
         if parsed.path == '/api/model-info':
-            if not METRICS_PATH.is_file():
-                self._json(404, {'message': 'Không tìm thấy tệp chỉ số mô hình.'})
+            if not MODEL_CARD_PATH.is_file():
+                self._json(404, {'message': 'Không tìm thấy tệp thông tin mô hình (model_card.json).'})
                 return
             try:
-                metrics = json.loads(METRICS_PATH.read_text(encoding='utf-8'))
-            except Exception as exc:
-                self._json(500, {'message': f'Không đọc được chỉ số mô hình: {exc}'})
+                card = json.loads(MODEL_CARD_PATH.read_text(encoding='utf-8'))
+            except Exception:
+                self._json(500, {'message': 'Không đọc được tệp thông tin mô hình.'})
                 return
-            cls_neg = metrics.get('classification_report', {}).get('Tiêu cực', {})
-            # Align /api/model-info with trained E3 cross-domain model (T1/T2/T3/T4)
-            artifact_metrics = {
-                'model': 'TF-IDF + LinearSVC (E3 Đa miền)',
-                'model_id': 'E3',
-                'train_rows': 533314,
-                'validation_rows': 83526,
-                'test_rows': 99210,
-                'accuracy': 0.910023,
-                'f1_macro': 0.871143,
-                'precision_negative': 0.782041,
-                'recall_negative': 0.819562,
-                'f1_negative': 0.800362,
-                'confusion_matrix': [[28610, 1971], [1557, 7072]],
-                'validation_selected_threshold': -0.19164636482240816,
-                'cross_domain_metrics': {
-                    't1_f1': 0.8004,
-                    't2_f1': 0.7859,
-                    't3_f1': 0.7918,
-                    't4_f1': 0.6935,
-                },
-            }
+            test_m = card.get('test_metrics') or {}
+            val_m = card.get('validation_metrics') or {}
+            ds_sz = card.get('training_dataset_size') or {}
+            ext = card.get('external_evaluation') or {}
+            dec = card.get('decision_threshold') or {}
             self._json(200, {
-                'model': artifact_metrics['model'],
-                'model_id': artifact_metrics['model_id'],
-                'task': metrics.get('task', 'binary'),
-                'sklearn_version': metrics.get('sklearn_version'),
-                'python_version': metrics.get('python_version'),
-                'train_rows': artifact_metrics['train_rows'],
-                'validation_rows': artifact_metrics['validation_rows'],
-                'test_rows': artifact_metrics['test_rows'],
-                'accuracy': artifact_metrics['accuracy'],
-                'f1_macro': artifact_metrics['f1_macro'],
-                'precision_negative': artifact_metrics['precision_negative'],
-                'recall_negative': artifact_metrics['recall_negative'],
-                'f1_negative': artifact_metrics['f1_negative'],
-                'confusion_matrix': artifact_metrics['confusion_matrix'],
-                'cross_domain_metrics': artifact_metrics['cross_domain_metrics'],
-                'source_stats': {
-                    'unique_trainable_rows': metrics.get('source_stats', {}).get('unique_trainable_rows'),
-                    'source_counts': metrics.get('source_stats', {}).get('source_counts'),
-                    'binary_label_counts': metrics.get('source_stats', {}).get('binary_label_counts'),
-                    'binary_label_percentages': metrics.get('source_stats', {}).get('binary_label_percentages'),
-                },
-                'tuning': metrics.get('tuning'),
-                'decision': {
-                    'default_threshold': metrics.get('decision', {}).get('default_threshold'),
-                    'validation_selected_threshold': artifact_metrics['validation_selected_threshold'],
-                },
-                'preprocessing': {
-                    'version': 'textsense_clean_v3_context',
-                    'steps': [
-                        'Chuẩn hóa Unicode NFKC và dấu nháy',
-                        'Loại bỏ tiền tố RT @handle ở đầu bình luận',
-                        'Loại bỏ đường dẫn URL (http/https/www)',
-                        'Chuyển chữ hoa thành chữ thường (casefold)',
-                        'Chuẩn hóa từ viết tắt phủ định (cant -> can not, wasnt -> was not...)',
-                        'Tách dấu câu, thay dấu gạch dưới bằng khoảng trắng và chuẩn hóa khoảng trắng',
-                    ],
-                },
-                'vectorizer': {
-                    'max_features': 40000,
-                    'min_df': 2,
-                    'ngram_range': [1, 2],
-                    'sublinear_tf': True,
-                },
+                'model_name': card.get('model_name'),
+                'model_version': card.get('model_version'),
+                'model_type': card.get('model_type'),
+                'task': card.get('task'),
+                'training_dataset': card.get('training_dataset'),
+                'training_dataset_size': ds_sz,
+                'training_date': card.get('training_date'),
+                'python_version': card.get('python_version'),
+                'sklearn_version': card.get('sklearn_version'),
+                'validation_metrics': val_m,
+                'test_metrics': test_m,
+                'bootstrap_confidence_intervals': card.get('bootstrap_confidence_intervals'),
+                'subgroup_evaluation': card.get('subgroup_evaluation'),
+                'external_evaluation': ext,
+                'preprocessing': card.get('preprocessing'),
+                'feature_extraction': card.get('feature_extraction'),
+                'model_parameters': card.get('model_parameters'),
+                'decision_threshold': dec,
+                'class_mapping': card.get('class_mapping'),
+                'intended_use': card.get('intended_use'),
+                'out_of_scope_use': card.get('out_of_scope_use'),
+                'limitations': card.get('limitations'),
+                'ethical_considerations': card.get('ethical_considerations'),
+                'citation_and_data_provenance': card.get('citation_and_data_provenance'),
+                # Backward-compatible flat fields for existing UI hooks
+                'model': card.get('model_name'),
+                'train_rows': ds_sz.get('train'),
+                'validation_rows': ds_sz.get('validation'),
+                'test_rows': ds_sz.get('test'),
+                'accuracy': test_m.get('Accuracy'),
+                'precision_negative': test_m.get('Precision'),
+                'recall_negative': test_m.get('Recall'),
+                'f1_negative': test_m.get('F1'),
+                'pr_auc': test_m.get('PR-AUC'),
+                'roc_auc': test_m.get('ROC-AUC'),
+                'confusion_matrix': [[test_m.get('TN'), test_m.get('FP')], [test_m.get('FN'), test_m.get('TP')]],
             })
             return
         if parsed.path == '/api/history/batches':
@@ -1569,6 +1671,7 @@ def start_local_server(port: int = DEFAULT_PORT):
     with _server_lock:
         if _server is not None:
             return _server
+        preload_model()
         server = ThreadingHTTPServer(('127.0.0.1', port), TextSenseHandler)
         server.daemon_threads = True
         threading.Thread(target=server.serve_forever, name='TextSenseHTTP', daemon=True).start()
@@ -1578,11 +1681,10 @@ def start_local_server(port: int = DEFAULT_PORT):
 
 if __name__ == '__main__':
     server = start_local_server(DEFAULT_PORT)
-    print(f'TextSense web UI: http://127.0.0.1:{server.server_port}')
-    print(f'Model: {MODEL_PATH} | CSV/XLSX <= 100 MB | rows <= {MAX_CSV_ROWS:,}')
+    print(f'TextSense Local Web App: http://127.0.0.1:{server.server_port}')
+    print(f'Model loaded: {_MODEL_LOAD_ERROR is None} (load_time={_MODEL_PRELOAD_TIME}s)')
     sql_status = sql_server_status()
-    print(f"SQL Server history: {sql_status['message']}")
-    print('Lich su huan luyen, du doan va CSV/Excel deu dung SQL Server.')
+    print(f"SQL Server (optional for inference): {sql_status['message']}")
     print('Nhan Ctrl+C de dung.')
     try:
         threading.Event().wait()

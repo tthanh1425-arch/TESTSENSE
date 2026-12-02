@@ -114,14 +114,14 @@ def vietnamese_warning(value):
 def _load_artifact_cached(path_text, mtime_ns, file_size):
     artifact = joblib.load(path_text)
     if not isinstance(artifact, dict) or 'pipeline' not in artifact or 'class_names' not in artifact:
-        raise ValueError('Artifact không đúng cấu trúc TextSense. Hãy train lại bằng TextSense_Notebook_SQLServer_Hoan_Thien_v2.ipynb.')
+        raise ValueError('Artifact không đúng cấu trúc TextSense. Hãy kiểm tra lại 01_TRAIN_MODEL/Master_Project.ipynb.')
     return artifact
 
 
 def load_artifact(model_path):
     path = Path(model_path).resolve()
     if not path.is_file():
-        raise FileNotFoundError(f'Không tìm thấy model: {path}. Hãy chạy TextSense_Notebook_SQLServer_Hoan_Thien_v2.ipynb trước.')
+        raise FileNotFoundError('Không tìm thấy tệp mô hình đã huấn luyện (best_model.joblib).')
     stat = path.stat()
     return _load_artifact_cached(str(path), stat.st_mtime_ns, stat.st_size)
 
@@ -131,8 +131,7 @@ def predict(model_path, texts, batch_size=512):
     trained_version = artifact.get('sklearn_version')
     if trained_version and trained_version != sklearn.__version__:
         warnings.warn(
-            f'Model trained with scikit-learn {trained_version}; current version is {sklearn.__version__}. '
-            'If loading or inference fails, recreate the environment from requirements.txt and rerun TextSense_Notebook_SQLServer_Hoan_Thien_v2.ipynb.',
+            f'Model trained with scikit-learn {trained_version}; current version is {sklearn.__version__}.',
             RuntimeWarning
         )
     if batch_size < 1:
@@ -163,16 +162,23 @@ def predict(model_path, texts, batch_size=512):
             statuses.append('ok')
             eligible.append(index)
 
+    score_type = artifact.get('score_type')
+    use_proba = (score_type == 'predict_proba') or (score_type != 'decision_function' and hasattr(model, 'predict_proba'))
+    default_thr = 0.5 if use_proba else 0.0
+    threshold = float(artifact.get('threshold', default_thr))
+
     predictions = {}
     scores = {}
     for start in range(0, len(eligible), batch_size):
         indices = eligible[start:start + batch_size]
         texts_batch = [model_inputs[i] for i in indices]
         if artifact.get('task') == 'binary':
-            decision_scores = model.decision_function(texts_batch)
-            threshold = float(artifact.get('threshold', 0.0))
-            codes = (decision_scores > threshold).astype(int)
-            for index, code, score in zip(indices, codes, decision_scores):
+            if use_proba:
+                batch_scores = model.predict_proba(texts_batch)[:, 1]
+            else:
+                batch_scores = model.decision_function(texts_batch)
+            codes = (batch_scores >= threshold).astype(int)
+            for index, code, score in zip(indices, codes, batch_scores):
                 predictions[index] = int(code)
                 scores[index] = float(score)
         else:
@@ -185,7 +191,10 @@ def predict(model_path, texts, batch_size=512):
         if statuses[index] != 'ok':
             results.append({
                 'text': original, 'predicted_label': None, 'label_name': None,
-                'task': artifact['task'], 'decision_score': None, 'status': statuses[index]
+                'task': artifact['task'], 'probability': None, 'decision_score': None,
+                'threshold': threshold, 'decision_threshold': threshold,
+                'score_type': 'predict_proba' if use_proba else 'decision_function',
+                'status': statuses[index]
             })
             continue
         code = predictions[index]
@@ -196,8 +205,11 @@ def predict(model_path, texts, batch_size=512):
             'task': artifact['task'], 'status': 'ok'
         }
         if index in scores:
+            row['probability'] = scores[index] if use_proba else None
             row['decision_score'] = scores[index]
-            row['decision_threshold'] = float(artifact.get('threshold', 0.0))
+            row['threshold'] = threshold
+            row['decision_threshold'] = threshold
+            row['score_type'] = 'predict_proba' if use_proba else 'decision_function'
         results.append(row)
     return results
 
@@ -212,9 +224,9 @@ def main():
     args = parser.parse_args()
     if (args.text is None) == (args.csv is None):
         parser.error('Specify exactly one of --text or --csv')
-    model_path = OUTPUT / f'{args.task}_linear_svm.joblib'
+    model_path = OUTPUT / 'best_model.joblib'
     if not model_path.exists():
-        parser.error(f'No model: {model_path}. Run TextSense_Notebook_SQLServer_Hoan_Thien_v2.ipynb first.')
+        parser.error('No model: best_model.joblib. Run 01_TRAIN_MODEL/Master_Project.ipynb first.')
     if args.csv:
         frame = pd.read_csv(args.csv)
         if args.column not in frame:

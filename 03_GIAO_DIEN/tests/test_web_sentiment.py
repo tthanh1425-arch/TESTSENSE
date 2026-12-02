@@ -185,32 +185,127 @@ def test_notebook_and_app_normalize_and_threshold_parity():
     import joblib
     import predict as app_predict
 
-    nb_path = ROOT / '01_TRAIN_MODEL/TextSense_Notebook_SQLServer_Hoan_Thien_v3.ipynb'
-    nb = json.loads(nb_path.read_text(encoding='utf-8'))
-    nb_norm_src = ''.join(nb['cells'][6]['source'])
-    ns = {'pd': __import__('pandas'), 're': __import__('re'), 'unicodedata': __import__('unicodedata'),
-          'RETWEET_PREFIX_RE': app_predict.RETWEET_PREFIX_RE, 'URL_RE': app_predict.URL_RE}
-    exec(nb_norm_src, ns)
-    nb_normalize = ns['normalize_text']
+    nb_path = ROOT / '01_TRAIN_MODEL/Master_Project.ipynb'
+    assert nb_path.is_file()
+    nb_text = nb_path.read_text(encoding='utf-8')
+    assert 'from predict import normalize_text' in nb_text
 
     sample_sentences = [
         "RT @user: I wasn't happy with this terrible update! https://example.com",
         "Honestly, this phone isn't bad at all — works great!",
-        "Worst service ever... complete waste of money.",
+        "You stupid racist trash get out of here",
     ]
-    for s in sample_sentences:
-        assert nb_normalize(s) == app_predict.normalize_text(s)
+    model_path = ROOT / '01_TRAIN_MODEL/outputs/best_model.joblib'
+    assert model_path.is_file()
+    artifact = joblib.load(model_path)
+    threshold = float(artifact['threshold'])
+    assert round(threshold, 6) == 0.188112
 
-    model_path = ROOT / '01_TRAIN_MODEL/outputs/binary_linear_svm.joblib'
-    if model_path.is_file():
-        artifact = joblib.load(model_path)
-        app_results = app_predict.predict(model_path, sample_sentences)
-        for s, app_res in zip(sample_sentences, app_results):
-            cleaned = nb_normalize(s)
-            nb_score = float(artifact['pipeline'].decision_function([cleaned])[0])
-            nb_label = int(nb_score > float(artifact['threshold']))
-            assert app_res['predicted_label'] == nb_label
-            assert abs(app_res['decision_score'] - nb_score) < 1e-9
+    app_results = app_predict.predict(model_path, sample_sentences)
+    for s, app_res in zip(sample_sentences, app_results):
+        cleaned = app_predict.normalize_text(s)
+        nb_prob = float(artifact['pipeline'].predict_proba([cleaned])[0, 1])
+        nb_label = int(nb_prob >= threshold)
+        assert app_res['predicted_label'] == nb_label
+        assert abs(app_res['probability'] - nb_prob) < 1e-12
+
+
+def test_gd7_model_edge_cases_and_threshold_boundary():
+    import joblib
+    import predict as app_predict
+
+    model_path = ROOT / '01_TRAIN_MODEL/outputs/best_model.joblib'
+    artifact = joblib.load(model_path)
+    thr = float(artifact['threshold'])
+
+    # Threshold boundary logic: < thr -> 0, == thr -> 1, > thr -> 1
+    assert int((thr - 1e-9) >= thr) == 0
+    assert int(thr >= thr) == 1
+    assert int((thr + 1e-9) >= thr) == 1
+
+    # 10 test groups: normal, offensive, sensitive-neutral, negation, emoji, mention, URL, empty, long, Unicode
+    cases = [
+        ('normal', 'Have a wonderful sunny day everyone!', 'ok'),
+        ('offensive', 'You stupid racist trash get out of here', 'ok'),
+        ('sensitive_neutral', 'We are discussing history and racism in class today', 'ok'),
+        ('negation', "I do not hate anyone, never support racism", 'ok'),
+        ('emoji', 'This movie is sooo funny 😂🔥', 'ok'),
+        ('mention', '@alice_99 thanks for sharing the update @bob', 'ok'),
+        ('url_only', 'https://example.com/article', 'Đây là đường dẫn, không phải nội dung bình luận'),
+        ('empty', '   ', 'Văn bản rỗng'),
+        ('long', 'hello ' * 400, f'Vượt quá {app_predict.MAX_TEXT_CHARS:,} ký tự'),
+        ('unicode_en', '“Smart” quotes — fullwidth Ｔｅｘｔ… clean English text', 'ok'),
+        ('unicode_vi', 'Xin chào đây là bình luận tiếng Việt', 'Văn bản có dấu tiếng Việt; mô hình được huấn luyện trên dữ liệu tiếng Anh, không trả nhãn.'),
+    ]
+    rows = app_predict.predict(model_path, [c[1] for c in cases])
+    for (name, _, expected_status), row in zip(cases, rows):
+        assert row['status'] == expected_status, f'Failed case {name}: {row}'
+        if expected_status == 'ok':
+            assert 0.0 <= row['probability'] <= 1.0
+            assert row['predicted_label'] == int(row['probability'] >= thr)
+
+
+def test_gd7_api_predict_model_info_and_parity():
+    import joblib
+    import predict as app_predict
+    from urllib.error import HTTPError
+
+    server = web.start_local_server(0)
+    base = f'http://127.0.0.1:{server.server_port}'
+    try:
+        # Health & Model Info (must read from model_card.json, no internal paths)
+        with urlopen(base + '/api/health', timeout=10) as resp:
+            health = json.loads(resp.read())
+            assert health['model_present'] is True and health['model_loaded'] is True
+            assert health['offline_ready'] is True
+            assert 'C:\\' not in json.dumps(health)
+
+        with urlopen(base + '/api/model-info', timeout=10) as resp:
+            info = json.loads(resp.read())
+            assert info['model_name'] == 'Logistic Regression L1'
+            assert info['test_metrics']['F1'] == 0.6376
+            assert info['external_evaluation']['samples_evaluated'] == 5588
+            assert round(info['decision_threshold']['value'], 6) == 0.188112
+
+        # Direct pipeline vs /api/predict parity
+        artifact = joblib.load(ROOT / '01_TRAIN_MODEL/outputs/best_model.joblib')
+        samples = [
+            'Have a wonderful day everyone!',
+            '<user> you stupid racist trash get out of here',
+            'I do not agree with this policy at all 😂',
+        ]
+        for text in samples:
+            expected_prob = float(artifact['pipeline'].predict_proba([app_predict.normalize_text(text)])[0, 1])
+            expected_pred = int(expected_prob >= float(artifact['threshold']))
+            resp, data = send(base + '/api/predict', json.dumps({'text': text}).encode('utf-8'), 'application/json')
+            assert resp.status == 200
+            body = json.loads(data)
+            assert body['success'] is True
+            assert body['prediction'] == expected_pred
+            assert abs(body['probability'] - expected_prob) < 1e-9
+            assert round(body['threshold'], 6) == 0.188112
+            assert body['processing_time'] >= 0
+
+        # Batch /api/predict
+        resp, data = send(base + '/api/predict', json.dumps({'texts': samples}).encode('utf-8'), 'application/json')
+        body = json.loads(data)
+        assert resp.status == 200 and body['success'] is True and body['count'] == 3
+
+        # Error cases: missing field, empty text, invalid JSON
+        for bad_body, expected_code in [
+            (b'{}', 422),
+            (b'{"text": "   "}', 422),
+            (b'{not-json', 400),
+        ]:
+            try:
+                send(base + '/api/predict', bad_body, 'application/json')
+                assert False, f'Expected HTTP {expected_code}'
+            except HTTPError as err:
+                assert err.code == expected_code
+    finally:
+        server.shutdown()
+        server.server_close()
+        web._server = None
 
 
 def test_database_prediction_write_with_mock_pyodbc(monkeypatch):

@@ -9,13 +9,13 @@ const formatBytes = (n) => n >= 1048576
 
 const outcomes = {
   nonnegative: {
-    title: 'Không phát hiện nội dung thù ghét (Race/Gender)',
-    detail: 'Tweet bình thường, trung tính hoặc không chứa ngôn từ thù ghét nhắm vào Chủng tộc/Giới tính.',
+    title: 'Chưa phát hiện: Chưa phát hiện dấu hiệu phản cảm theo ngưỡng',
+    detail: 'Xác suất dự đoán thấp hơn ngưỡng quyết định hiện tại. Kết quả chỉ mang tính tham khảo hỗ trợ người kiểm duyệt.',
     alt: 'Chim xanh xòe cánh.'
   },
   negative: {
-    title: 'Phát hiện nội dung thù ghét (Race/Gender)',
-    detail: 'Tweet có dấu hiệu ngôn từ thù ghét nhắm vào Chủng tộc hoặc Giới tính.',
+    title: 'Cần xem xét: Có dấu hiệu phản cảm',
+    detail: 'Xác suất dự đoán đạt hoặc vượt ngưỡng quyết định. Đề nghị người kiểm duyệt xem xét ngữ cảnh thực tế trước khi quyết định.',
     alt: 'Chim xanh cau mày.'
   }
 };
@@ -25,8 +25,8 @@ const descriptions = {
   ready: 'Sẵn sàng phân tích tweet',
   work: 'Đang phân tích…',
   sad: 'Không thể xử lý yêu cầu',
-  nonnegative: 'Không phát hiện thù ghét (Race/Gender)',
-  negative: 'Phát hiện thù ghét (Race/Gender)'
+  nonnegative: 'Chưa phát hiện dấu hiệu phản cảm theo ngưỡng',
+  negative: 'Cần xem xét: Có dấu hiệu phản cảm'
 };
 
 function appendText(tag, className, content) {
@@ -195,20 +195,80 @@ fetch('/api/model-info').then((r) => (r.ok ? r.json() : null)).then((data) => {
   if (!data) return;
   const setText = (id, val) => {
     const el = byId(id);
-    if (el) el.textContent = val;
+    if (el && val != null) el.textContent = val;
   };
   const pct = (v) => (Number(v) * 100).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%';
-  if (data.accuracy != null) setText('mi-acc', pct(data.accuracy));
-  if (data.precision_negative != null) setText('mi-prec', pct(data.precision_negative));
-  if (data.recall_negative != null) setText('mi-rec', pct(data.recall_negative));
-  if (data.f1_negative != null) setText('mi-f1', pct(data.f1_negative));
-  if (data.train_rows) setText('mi-train-rows', formatNumber(data.train_rows));
-  if (data.validation_rows) setText('mi-val-rows', formatNumber(data.validation_rows));
-  if (data.test_rows) setText('mi-test-rows', formatNumber(data.test_rows));
-  const src = data.source_stats || {};
-  if (src.unique_trainable_rows) setText('mi-total-rows', formatNumber(src.unique_trainable_rows));
-  if (src.source_counts?.['Twitter_Data.csv']) setText('mi-twitter-rows', formatNumber(src.source_counts['Twitter_Data.csv']));
-  if (src.source_counts?.['Reddit_Data.csv']) setText('mi-reddit-rows', formatNumber(src.source_counts['Reddit_Data.csv']));
+  const dec = data.decision_threshold || {};
+  const sz = data.training_dataset_size || {};
+  const tm = data.test_metrics || {};
+  const ext = data.external_evaluation || {};
+  const extM = ext.metrics || {};
+  const params = data.model_parameters || {};
+  const fe = data.feature_extraction || {};
+
+  setText('mi-model-name', data.model_name || data.model);
+  setText('mi-model-version', data.model_version || '1.0');
+  setText('mi-training-date', data.training_date || '—');
+  setText(
+    'mi-algo',
+    `${data.model_type || ''} (C=${params.C ?? '—'}, ${params.solver ?? ''}, TF-IDF ${JSON.stringify(fe.ngram_range || [1, 2])}, max_features=${formatNumber(fe.max_features || 10000)})`
+  );
+  setText(
+    'mi-dataset',
+    `${data.training_dataset || 'HateXplain'} — Train: ${formatNumber(sz.train)}, Val: ${formatNumber(sz.validation)}, Test: ${formatNumber(sz.test)}`
+  );
+  if (dec.value != null) {
+    setText('mi-threshold', `${Number(dec.value).toFixed(6)} (${(Number(dec.value) * 100).toFixed(2)}%)`);
+  }
+
+  const testBox = byId('mi-test-metrics');
+  if (testBox && tm.F1 != null) {
+    testBox.replaceChildren();
+    const ul = document.createElement('ul');
+    ul.className = 'info-list';
+    const items = [
+      `F1-score: ${pct(tm.F1)} · F2-score: ${pct(tm.F2)}`,
+      `Precision: ${pct(tm.Precision)} · Recall: ${pct(tm.Recall)}`,
+      `PR-AUC: ${pct(tm['PR-AUC'])} · ROC-AUC: ${pct(tm['ROC-AUC'])}`,
+      `Accuracy: ${pct(tm.Accuracy)} · Specificity: ${pct(tm.Specificity)}`,
+      `Confusion Matrix (Test n=${formatNumber(sz.test)}): TN=${tm.TN}, FP=${tm.FP}, FN=${tm.FN}, TP=${tm.TP}`,
+    ];
+    for (const line of items) ul.append(appendText('li', '', line));
+    testBox.append(ul);
+  }
+
+  const mlmaBox = byId('mi-mlma-metrics');
+  if (mlmaBox && extM.F1 != null) {
+    mlmaBox.replaceChildren();
+    const ul = document.createElement('ul');
+    ul.className = 'info-list';
+    const items = [
+      `Tập dữ liệu: ${ext.dataset || 'MLMA English'} (N = ${formatNumber(ext.samples_evaluated)})`,
+      `F1: ${pct(extM.F1)} · Precision: ${pct(extM.Precision)} · Recall: ${pct(extM.Recall)}`,
+      `PR-AUC: ${pct(extM['PR-AUC'])} · ROC-AUC: ${pct(extM['ROC-AUC'])}`,
+      `Confusion Matrix: TN=${extM.TN}, FP=${extM.FP}, FN=${extM.FN}, TP=${extM.TP}`,
+      'Lưu ý: MLMA dùng taxonomy rộng hơn (tỷ lệ lớp dương ~88,4%), khả năng tổng quát hóa ngoài miền còn hạn chế.',
+    ];
+    for (const line of items) ul.append(appendText('li', '', line));
+    mlmaBox.append(ul);
+  }
+
+  const prepList = byId('mi-prep-steps');
+  if (prepList && Array.isArray(data.preprocessing?.steps)) {
+    prepList.replaceChildren();
+    for (const step of data.preprocessing.steps) {
+      prepList.append(appendText('li', '', step));
+    }
+  }
+
+  const limList = byId('mi-limitations');
+  if (limList && Array.isArray(data.limitations)) {
+    limList.replaceChildren();
+    for (const lim of data.limitations) {
+      limList.append(appendText('li', '', lim));
+    }
+  }
+  setText('mi-ethics', data.ethical_considerations || '');
 }).catch(() => {});
 
 // ---------- Detail Modal ----------
@@ -338,18 +398,43 @@ function showClassification(payload, origin = 'single', rowNumber = 0) {
   byId('back-batch').hidden = origin !== 'batch';
   byId('new-comment').hidden = origin === 'batch';
   byId('batch-detail-nav').hidden = origin !== 'batch';
-  resultTitle.textContent = classification.title;
+  resultTitle.textContent = payload.detection_status || classification.title;
   const confEl = byId('result-confidence');
+  const probBarWrap = byId('result-prob-bar');
+  const probFill = byId('result-prob-fill');
+  const probThr = byId('result-prob-threshold');
+  const metaLine = byId('result-meta-line');
+  const probVal = typeof payload.probability === 'number' ? payload.probability
+    : (typeof payload.confidence === 'number' ? payload.confidence : null);
+  const thrVal = typeof payload.threshold === 'number' ? payload.threshold
+    : (typeof payload.decision_threshold === 'number' ? payload.decision_threshold : 0.188112);
+
   if (confEl) {
-    if (typeof payload.confidence === 'number') {
-      confEl.textContent = 'Xác suất Positive (Hate Speech): ' + (payload.confidence * 100).toFixed(1) + '%';
+    if (probVal !== null) {
+      confEl.textContent = `Xác suất dự đoán (chưa hiệu chuẩn): ${(probVal * 100).toFixed(2)}%`;
       confEl.hidden = false;
     } else if (typeof payload.decision_score === 'number') {
-      confEl.textContent = 'Điểm quyết định SVM: ' + payload.decision_score.toFixed(3);
+      confEl.textContent = 'Điểm quyết định: ' + payload.decision_score.toFixed(4);
       confEl.hidden = false;
     } else {
       confEl.textContent = '';
       confEl.hidden = true;
+    }
+  }
+  if (probBarWrap && probFill && probThr && metaLine) {
+    if (probVal !== null) {
+      const pctClamped = Math.max(0, Math.min(100, probVal * 100));
+      const thrPct = Math.max(0, Math.min(100, thrVal * 100));
+      probFill.style.width = pctClamped.toFixed(1) + '%';
+      probFill.dataset.flagged = String(probVal >= thrVal);
+      probThr.style.left = thrPct.toFixed(2) + '%';
+      const timeText = typeof payload.processing_time === 'number'
+        ? ` · Thời gian xử lý: ${(payload.processing_time * 1000).toFixed(2)} ms`
+        : '';
+      metaLine.textContent = `Ngưỡng quyết định: ${thrVal.toFixed(4)} (${thrPct.toFixed(2)}%)${timeText}`;
+      probBarWrap.hidden = false;
+    } else {
+      probBarWrap.hidden = true;
     }
   }
   byId('result-detail').textContent = payload.confidence_explanation || classification.detail;

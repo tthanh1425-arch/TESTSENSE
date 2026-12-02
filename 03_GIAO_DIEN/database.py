@@ -50,7 +50,7 @@ def sql_server_connection_string() -> str | None:
             return None
         for server in ('localhost', '.\\SQLEXPRESS', '(localdb)\\MSSQLLocalDB'):
             candidate_str = (
-                f'DRIVER={{{driver}}};SERVER={server};DATABASE=TextSenseDB;'
+                f'DRIVER={{{driver}}};SERVER={server};DATABASE=HateXplainDB;'
                 'Trusted_Connection=yes;TrustServerCertificate=yes;'
             )
             try:
@@ -60,7 +60,7 @@ def sql_server_connection_string() -> str | None:
             except Exception:
                 continue
         return (
-            f'DRIVER={{{driver}}};SERVER=localhost;DATABASE=TextSenseDB;'
+            f'DRIVER={{{driver}}};SERVER=localhost;DATABASE=HateXplainDB;'
             'Trusted_Connection=yes;TrustServerCertificate=yes;'
         )
     except Exception:

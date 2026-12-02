@@ -2215,3 +2215,37 @@ dialog textarea {
     grid-template-columns: 1fr;
   }
 }
+
+/* Probability bar with threshold marker (GĐ7) */
+.prob-bar-wrap {
+  margin: 10px 0 6px;
+}
+.prob-bar-track {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.28);
+  overflow: visible;
+}
+.prob-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #3b82f6;
+  transition: width 220ms ease;
+}
+.prob-bar-fill[data-flagged="true"] {
+  background: #d97706;
+}
+.prob-bar-threshold {
+  position: absolute;
+  top: -3px;
+  width: 2px;
+  height: 16px;
+  background: #0f172a;
+  border-radius: 1px;
+}
+.result-meta-line {
+  margin: 6px 0 0;
+  font-size: 0.85rem;
+  opacity: 0.82;
+}
