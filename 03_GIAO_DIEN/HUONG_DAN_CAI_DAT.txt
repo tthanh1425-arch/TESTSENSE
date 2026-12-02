@@ -1,35 +1,55 @@
-TEXTSENSE – HƯỚNG DẪN CÀI ĐẶT VÀ KHỞI CHẠY LOCAL WEB APP (WINDOWS / POWERSHELL)
+TEXTSENSE – HƯỚNG DẪN CÀI ĐẶT, CẤU HÌNH SQL SERVER VÀ KHỞI CHẠY LOCAL WEB APP (WINDOWS)
 
-1) KIẾN TRÚC ỨNG DỤNG
-- Loại sản phẩm: Local Web Application chạy hoàn toàn trên máy tính cá nhân qua localhost.
-- Địa chỉ mặc định: http://127.0.0.1:8502 (có thể đổi cổng bằng biến môi trường TEXTSENSE_PORT).
-- Backend: 03_GIAO_DIEN/serve_textsense.py (Python ThreadingHTTPServer).
-- Prediction Engine & Chuẩn hóa duy nhất: 03_GIAO_DIEN/predict.py (hàm normalize_text).
-- Mô hình đã khóa: 01_TRAIN_MODEL/outputs/best_model.joblib (Logistic Regression L1, C=2.0, threshold=0.188112).
-- Thông tin mô hình: 01_TRAIN_MODEL/model_card.json (hiển thị qua GET /api/model-info).
-- Lưu trữ lịch sử (tùy chọn): Microsoft SQL Server (database HateXplainDB). Ứng dụng dự đoán hoàn toàn OFFLINE, không cần Internet và không cần SQL Server để phân loại văn bản.
+1) CÀI ĐẶT MICROSOFT SQL SERVER & SSMS
+- Tải và cài SQL Server 2022 Developer Edition (hoặc Express) trên Windows; chọn Default Instance (MSSQLSERVER) hoặc ghi nhận đúng tên instance.
+- Tải và cài SQL Server Management Studio (SSMS) để quản trị và chạy script T-SQL.
 
-2) KHỞI ĐỘNG ỨNG DỤNG
-Mở PowerShell tại thư mục gốc TextSense (Desktop\TextSense) và chạy:
+2) KIỂM TRA INSTANCE & CÀI ODBC DRIVER
+- Mở PowerShell kiểm tra service: Get-Service *SQL* (đảm bảo MSSQLSERVER đang Running, cổng mặc định 1433).
+- Cài Microsoft ODBC Driver 17 for SQL Server (hoặc 18). Kiểm tra driver đã cài:
+  .\.venv\Scripts\python.exe -c "import pyodbc; print(pyodbc.drivers())"
 
+3) CẤU HÌNH BIẾN MÔI TRƯỜNG CONNECTION STRING (CHỈ DÙNG HateXplainDB)
+- Không dùng database cũ TextSenseDB. Thiết lập biến môi trường (PowerShell):
+  [Environment]::SetEnvironmentVariable('TEXTSENSE_SQLSERVER_CONNECTION_STRING', 'DRIVER={ODBC Driver 17 for SQL Server};SERVER=localhost;DATABASE=HateXplainDB;Trusted_Connection=yes;Encrypt=yes;TrustServerCertificate=yes;', 'User')
+- Nếu dùng SQL Server Authentication, thay Trusted_Connection=yes bằng UID=<user>;PWD=<password>; (KHÔNG ghi mật khẩu vào mã nguồn hoặc Git).
+
+4) TẠO DATABASE HateXplainDB VÀ CHẠY BỘ SCRIPT TRONG 04_SQL_SERVER/ THEO THỨ TỰ
+Mở SSMS (kết nối localhost) và chạy lần lượt từng file:
+  1. 04_SQL_SERVER/00_create_database.sql     -> Tạo HateXplainDB nếu chưa có.
+  2. 04_SQL_SERVER/01_create_tables.sql       -> Tạo 5 bảng ứng dụng (Users, TrainingRuns, PredictionBatches, Predictions, UserFeedback) và SchemaMigrations.
+  3. 04_SQL_SERVER/02_constraints_indexes.sql -> Tạo khóa ngoại, UNIQUE, CHECK và các index.
+  4. 04_SQL_SERVER/03_migrate_schema.sql      -> Nâng cấp schema an toàn (idempotent, không DROP/TRUNCATE) và ghi phiên bản migration.
+  5. 04_SQL_SERVER/04_verify_database.sql     -> Kiểm tra bảng, cột, khóa, index, migration và kiểm tra 0 bản ghi mồ côi.
+
+5) CÀI THƯ VIỆN PYTHON & KHỞI CHẠY BACKEND
+Tại thư mục gốc Desktop\TextSense:
+  .\.venv\Scripts\python.exe -m pip install -r .\03_GIAO_DIEN\requirements.txt
   .\.venv\Scripts\python.exe .\03_GIAO_DIEN\serve_textsense.py
 
-(Tùy chọn, nếu muốn bật lưu lịch sử vào SQL Server HateXplainDB):
-  $env:TEXTSENSE_SQLSERVER_CONNECTION_STRING = 'DRIVER={ODBC Driver 17 for SQL Server};SERVER=localhost;DATABASE=HateXplainDB;Trusted_Connection=yes;Encrypt=yes;TrustServerCertificate=yes;'
-  .\.venv\Scripts\python.exe .\03_GIAO_DIEN\serve_textsense.py
+- Địa chỉ Local Web App (Chrome / Edge): http://127.0.0.1:8502 (đổi cổng bằng TEXTSENSE_PORT).
+- Dừng server: nhấn Ctrl + C trong PowerShell.
+- Lưu ý: Ứng dụng vẫn dự đoán hoàn toàn OFFLINE (best_model.joblib, ngưỡng 0.188112) ngay cả khi SQL Server chưa bật; khi bật SQL Server sẽ mở đầy đủ đăng nhập, lưu lịch sử và phản hồi.
 
-Mở trình duyệt Chrome hoặc Edge và truy cập:
-  http://127.0.0.1:8502
+6) KIỂM TRA TRẠNG THÁI ỨNG DỤNG & SQL SERVER
+- Truy cập http://127.0.0.1:8502/api/health:
+  + model_loaded = true, offline_ready = true
+  + sql_server.available = true, sql_server.database = "HateXplainDB", sql_server.schema_ready = true
+- Chạy kiểm thử:
+  + Unit/Mock + HTTP API: .\.venv\Scripts\python.exe -m pytest 03_GIAO_DIEN\tests -v
+  + Bật thêm kiểm thử tích hợp SQL Server thực tế:
+    $env:TEXTSENSE_RUN_SQL_IT='1'; .\.venv\Scripts\python.exe -m pytest 03_GIAO_DIEN\tests -v
 
-Dừng ứng dụng: nhấn Ctrl + C trong cửa sổ PowerShell.
+7) SAO LƯU VÀ KHÔI PHỤC DATABASE
+- Mở 04_SQL_SERVER/05_backup_restore.sql trong SSMS:
+  + Chạy BACKUP DATABASE (Full) và BACKUP LOG (khi Recovery Model = FULL), sau đó chạy RESTORE VERIFYONLY để xác nhận file .bak toàn vẹn.
+  + Khối RESTORE DATABASE được chú thích sẵn; chỉ bỏ chú thích khi thực sự cần khôi phục.
 
-3) CÁC API CHÍNH
-- GET  /api/health      : Kiểm tra trạng thái backend, nạp mô hình và chế độ offline.
-- GET  /api/model-info  : Đọc trực tiếp thông tin & chỉ số từ 01_TRAIN_MODEL/model_card.json.
-- POST /api/predict     : Dự đoán 1 văn bản {"text": "..."} hoặc nhiều văn bản {"texts": [...]}.
-- POST /api/analyze     : Phân tích 1 bình luận kèm tách câu/vế cho giao diện web.
-- POST /api/batch       : Phân loại hàng loạt tệp CSV / XLSX.
+8) XỬ LÝ LỖI KẾT NỐI PHỔ BIẾN
+- Thiếu biến môi trường: kiểm tra lại TEXTSENSE_SQLSERVER_CONNECTION_STRING rồi mở cửa sổ PowerShell mới.
+- Lỗi SSL/Certificate trên ODBC Driver 18: thêm Encrypt=yes;TrustServerCertificate=yes; vào chuỗi kết nối.
+- Thiếu bảng/cột: chạy lại 04_SQL_SERVER/01_create_tables.sql, 02_constraints_indexes.sql và 03_migrate_schema.sql.
+- Lỗi cổng 1433 / Named Pipes: bật TCP/IP trong SQL Server Configuration Manager và khởi động lại service MSSQLSERVER.
 
-4) LƯU Ý KIỂM DUYỆT
-TextSense là công cụ hỗ trợ phát hiện nội dung có khả năng mang tính phân biệt chủng tộc hoặc giới tính (tiếng Anh).
-Xác suất dự đoán chưa được hiệu chuẩn và chỉ mang tính tham khảo hỗ trợ người kiểm duyệt, không thay thế quyết định của con người.
+9) LƯU Ý KIỂM DUYỆT
+TextSense là công cụ hỗ trợ phát hiện nội dung tiếng Anh có khả năng mang tính phân biệt chủng tộc hoặc giới tính. Xác suất dự đoán chưa được hiệu chuẩn và chỉ mang tính tham khảo hỗ trợ người kiểm duyệt, không thay thế quyết định của con người.

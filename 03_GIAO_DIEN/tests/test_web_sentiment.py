@@ -345,9 +345,9 @@ def test_database_prediction_write_with_mock_pyodbc(monkeypatch):
     class FakePyodbc:
         @staticmethod
         def connect(string, timeout=None):
-            assert 'TextSenseDB' in string
+            assert 'HateXplainDB' in string
             return connection
-    monkeypatch.setattr(database, 'sql_server_connection_string', lambda: 'DATABASE=TextSenseDB;')
+    monkeypatch.setattr(database, 'sql_server_connection_string', lambda: 'DATABASE=HateXplainDB;')
     monkeypatch.setattr(database, '_get_pyodbc', lambda: FakePyodbc)
     result = [{'text':'Good design', 'predicted_label':0, 'label_name':'Không phát hiện nội dung tiêu cực', 'status':'ok'},
               {'text':'Bad battery', 'predicted_label':1, 'label_name':'Có nội dung tiêu cực', 'status':'ok'}]
@@ -391,13 +391,79 @@ def test_user_feedback_write_with_mock_pyodbc(monkeypatch):
         @staticmethod
         def connect(string, timeout=None):
             return connection
-    monkeypatch.setattr(database, 'sql_server_connection_string', lambda: 'DATABASE=TextSenseDB;')
+    monkeypatch.setattr(database, 'sql_server_connection_string', lambda: 'DATABASE=HateXplainDB;')
     monkeypatch.setattr(database, '_get_pyodbc', lambda: FakePyodbc)
 
     fid = database.record_user_feedback('Bình luận riêng lẻ', 'Không phát hiện nội dung tiêu cực', 'Có nội dung tiêu cực', 'Note', 'Sample text')
     assert fid == 101
     assert connection.committed is True
     assert 'dbo.UserFeedback' in connection.cursor_value.statements[0][0]
+
+
+def test_sql_rejects_old_textsensedb_and_sanitizes_errors(monkeypatch):
+    import database
+
+    monkeypatch.setenv('TEXTSENSE_SQLSERVER_CONNECTION_STRING', 'DRIVER={ODBC Driver 17 for SQL Server};SERVER=localhost;DATABASE=TextSenseDB;Trusted_Connection=yes;')
+    assert database.sql_server_connection_string() is None
+
+    sanitized = database._sanitize_sql_error(RuntimeError('Login failed PWD=supersecret;UID=admin;'))
+    assert 'supersecret' not in sanitized and 'PWD=***' in sanitized
+
+
+def test_sql_batch_rollback_on_prediction_insert_error(monkeypatch):
+    import database
+
+    class FailingCursor:
+        def __init__(self):
+            self.description = [('BatchID',)]
+        def execute(self, statement, args=()):
+            return self
+        def fetchone(self):
+            return (77,)
+        def executemany(self, statement, rows):
+            raise RuntimeError('Simulated SQL write failure')
+
+    class FakeConn:
+        def __init__(self):
+            self.rolled_back = False
+            self.committed = False
+        def __enter__(self):
+            return self
+        def __exit__(self, *_):
+            return False
+        def cursor(self):
+            return FailingCursor()
+        def commit(self):
+            self.committed = True
+        def rollback(self):
+            self.rolled_back = True
+
+    conn = FakeConn()
+    class FakePyodbc:
+        @staticmethod
+        def connect(string, timeout=None):
+            return conn
+    monkeypatch.setattr(database, 'sql_server_connection_string', lambda: 'DATABASE=HateXplainDB;')
+    monkeypatch.setattr(database, '_get_pyodbc', lambda: FakePyodbc)
+
+    res = database.record_prediction_batch('binary', 'bad.csv', [{'text': 'hi', 'predicted_label': 0, 'label_name': 'Normal', 'status': 'ok'}])
+    assert res is None
+    assert conn.rolled_back is True and conn.committed is False
+
+
+def test_sql_server_live_integration_opt_in():
+    """Integration test chỉ chạy khi bật TEXTSENSE_RUN_SQL_IT=1 và đã cấu hình HateXplainDB."""
+    import os
+    import database
+
+    if os.environ.get('TEXTSENSE_RUN_SQL_IT') != '1':
+        if hasattr(pytest, 'skip'):
+            pytest.skip('Đặt TEXTSENSE_RUN_SQL_IT=1 để chạy kiểm thử tích hợp SQL Server thực tế.')
+        return
+    status = database.sql_server_status()
+    assert status['available'] is True
+    assert status['database'] == 'HateXplainDB'
+    assert status['schema_ready'] is True
 
 
 if __name__ == '__main__':

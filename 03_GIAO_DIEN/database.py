@@ -9,14 +9,31 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
+import sys
 import warnings
 from datetime import datetime, timezone
 from typing import Any
 
 SQL_CONNECTION_ENV = 'TEXTSENSE_SQLSERVER_CONNECTION_STRING'
 FEEDBACK_STATUSES = ('Chờ xem xét', 'Đã xác minh', 'Không chấp nhận')
-_CACHED_AUTO_CONN_STR: str | None = None
+REQUIRED_TABLES = (
+    'dbo.Users',
+    'dbo.TrainingRuns',
+    'dbo.PredictionBatches',
+    'dbo.Predictions',
+    'dbo.UserFeedback',
+)
+REQUIRED_COLUMNS = (
+    ('dbo.Users', 'Email'),
+    ('dbo.Users', 'AuthProvider'),
+    ('dbo.PredictionBatches', 'UserID'),
+    ('dbo.UserFeedback', 'BatchID'),
+    ('dbo.UserFeedback', 'ReasonCategory'),
+    ('dbo.UserFeedback', 'ReviewStatus'),
+    ('dbo.UserFeedback', 'UserID'),
+)
 
 
 def _now():
@@ -31,40 +48,36 @@ def _iso(value) -> str | None:
     return str(value)
 
 
+def _sanitize_sql_error(exc: Exception) -> str:
+    """Ẩn thông tin nhạy cảm (mật khẩu, chuỗi kết nối) trong thông báo lỗi SQL."""
+    msg = str(exc)
+    msg = re.sub(r'(?i)(PWD|Password|UID|User ID)=[^;]*', r'\1=***', msg)
+    return msg[:300]
+
+
 def sql_server_connection_string() -> str | None:
-    global _CACHED_AUTO_CONN_STR
+    """Đọc chuỗi kết nối từ biến môi trường TEXTSENSE_SQLSERVER_CONNECTION_STRING.
+
+    Không ghi cứng mật khẩu/chuỗi kết nối, không fallback sang SQLite, JSON hoặc TextSenseDB.
+    """
     value = os.environ.get(SQL_CONNECTION_ENV, '').strip()
-    if value:
-        return value
-    if _CACHED_AUTO_CONN_STR:
-        return _CACHED_AUTO_CONN_STR
-    try:
-        pyodbc = _get_pyodbc()
-        drivers = pyodbc.drivers()
-        driver = None
-        for candidate in ('ODBC Driver 18 for SQL Server', 'ODBC Driver 17 for SQL Server', 'SQL Server'):
-            if candidate in drivers:
-                driver = candidate
-                break
-        if not driver:
-            return None
-        for server in ('localhost', '.\\SQLEXPRESS', '(localdb)\\MSSQLLocalDB'):
-            candidate_str = (
-                f'DRIVER={{{driver}}};SERVER={server};DATABASE=HateXplainDB;'
-                'Trusted_Connection=yes;TrustServerCertificate=yes;'
-            )
-            try:
-                with pyodbc.connect(candidate_str, timeout=2):
-                    _CACHED_AUTO_CONN_STR = candidate_str
-                    return candidate_str
-            except Exception:
-                continue
-        return (
-            f'DRIVER={{{driver}}};SERVER=localhost;DATABASE=HateXplainDB;'
-            'Trusted_Connection=yes;TrustServerCertificate=yes;'
-        )
-    except Exception:
+    if not value and sys.platform == 'win32':
+        try:
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, 'Environment') as key:
+                value = str(winreg.QueryValueEx(key, SQL_CONNECTION_ENV)[0]).strip()
+        except OSError:
+            value = ''
+    if not value:
         return None
+    if re.search(r'(?i)\b(?:DATABASE|Initial Catalog)\s*=\s*TextSenseDB\b', value):
+        warnings.warn(
+            'Chuỗi kết nối trỏ vào database cũ TextSenseDB bị từ chối; chỉ sử dụng HateXplainDB.',
+            RuntimeWarning,
+            stacklevel=2,
+        )
+        return None
+    return value
 
 
 def _get_pyodbc():
@@ -72,9 +85,31 @@ def _get_pyodbc():
         import pyodbc
     except ImportError as exc:
         raise RuntimeError(
-            'Thiếu pyodbc. Cài bằng: python -m pip install -r ../02_SQL_SERVER/requirements.txt'
+            'Thiếu pyodbc. Cài bằng: .\\.venv\\Scripts\\python.exe -m pip install -r 03_GIAO_DIEN/requirements.txt'
         ) from exc
     return pyodbc
+
+
+def _check_schema(cursor) -> tuple[list[str], list[str]]:
+    """Kiểm tra bảng và cột bắt buộc (chỉ đọc, không tự CREATE/ALTER schema)."""
+    missing_tables = []
+    for tbl in REQUIRED_TABLES:
+        row = cursor.execute(
+            "SELECT CASE WHEN OBJECT_ID(?, N'U') IS NOT NULL THEN 1 ELSE 0 END",
+            (tbl,),
+        ).fetchone()
+        if not row or row[0] != 1:
+            missing_tables.append(tbl)
+    missing_cols = []
+    if not missing_tables:
+        for tbl, col in REQUIRED_COLUMNS:
+            row = cursor.execute(
+                "SELECT CASE WHEN COL_LENGTH(?, ?) IS NOT NULL THEN 1 ELSE 0 END",
+                (tbl, col),
+            ).fetchone()
+            if not row or row[0] != 1:
+                missing_cols.append(f'{tbl}.{col}')
+    return missing_tables, missing_cols
 
 
 def sql_server_status() -> dict[str, Any]:
@@ -83,26 +118,55 @@ def sql_server_status() -> dict[str, Any]:
         return {
             'configured': False,
             'available': False,
-            'message': f'Chưa cấu hình biến môi trường {SQL_CONNECTION_ENV}.'
+            'database': None,
+            'schema_ready': False,
+            'message': f'Chưa cấu hình biến môi trường {SQL_CONNECTION_ENV}. Chức năng phân loại vẫn chạy offline.'
         }
     try:
         pyodbc = _get_pyodbc()
         with pyodbc.connect(connection_string, timeout=4) as conn:
-            row = conn.cursor().execute("""
-                SELECT
-                    CASE WHEN OBJECT_ID(N'dbo.TrainingRuns', N'U') IS NOT NULL THEN 1 ELSE 0 END,
-                    CASE WHEN OBJECT_ID(N'dbo.PredictionBatches', N'U') IS NOT NULL THEN 1 ELSE 0 END,
-                    CASE WHEN OBJECT_ID(N'dbo.Predictions', N'U') IS NOT NULL THEN 1 ELSE 0 END,
-                    CASE WHEN OBJECT_ID(N'dbo.UserFeedback', N'U') IS NOT NULL THEN 1 ELSE 0 END
-            """).fetchone()
-        if not all(bool(value) for value in row):
+            cursor = conn.cursor()
+            db_name = cursor.execute('SELECT DB_NAME()').fetchone()[0]
+            missing_tables, missing_cols = _check_schema(cursor)
+        if missing_tables:
             return {
-                'configured': True, 'available': False,
-                'message': 'Đã kết nối SQL Server nhưng thiếu bảng lịch sử. Hãy chạy lại 02_SQL_SERVER/textsense.sql trong SSMS.'
+                'configured': True,
+                'available': False,
+                'database': db_name,
+                'schema_ready': False,
+                'missing_tables': missing_tables,
+                'message': (
+                    f'Đã kết nối {db_name} nhưng thiếu bảng: {", ".join(missing_tables)}. '
+                    'Hãy chạy bộ script trong 04_SQL_SERVER/ (01_create_tables.sql, 02_constraints_indexes.sql, 03_migrate_schema.sql).'
+                ),
             }
-        return {'configured': True, 'available': True, 'message': 'Đã kết nối SQL Server; toàn bộ lịch sử dùng SQL Server.'}
+        if missing_cols:
+            return {
+                'configured': True,
+                'available': False,
+                'database': db_name,
+                'schema_ready': False,
+                'missing_columns': missing_cols,
+                'message': (
+                    f'Đã kết nối {db_name} nhưng thiếu cột: {", ".join(missing_cols)}. '
+                    'Hãy chạy 04_SQL_SERVER/03_migrate_schema.sql.'
+                ),
+            }
+        return {
+            'configured': True,
+            'available': True,
+            'database': db_name,
+            'schema_ready': True,
+            'message': f'Đã kết nối SQL Server ({db_name}); đăng nhập, lịch sử và phản hồi đã sẵn sàng.',
+        }
     except Exception as exc:
-        return {'configured': True, 'available': False, 'message': f'Không kết nối được SQL Server: {exc}'}
+        return {
+            'configured': True,
+            'available': False,
+            'database': None,
+            'schema_ready': False,
+            'message': f'Không kết nối được SQL Server: {_sanitize_sql_error(exc)}',
+        }
 
 
 def _warn_persistence(action: str, exc: Exception | str) -> None:
@@ -153,35 +217,14 @@ def _is_valid_email(value: str) -> bool:
     return bool(re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', value))
 
 
-def _ensure_auth_schema(conn) -> None:
-    """Safely create dbo.Users and UserID columns if missing, without altering existing data."""
-    cursor = conn.cursor()
-    cursor.execute("""
-        IF OBJECT_ID(N'dbo.Users', N'U') IS NULL
-        BEGIN
-            CREATE TABLE dbo.Users (
-                UserID BIGINT IDENTITY(1,1) NOT NULL PRIMARY KEY,
-                Username NVARCHAR(120) NOT NULL UNIQUE,
-                Email NVARCHAR(254) NULL,
-                DisplayName NVARCHAR(120) NOT NULL,
-                PasswordHash VARCHAR(128) NOT NULL,
-                PasswordSalt VARCHAR(64) NOT NULL,
-                AuthProvider NVARCHAR(32) NOT NULL CONSTRAINT DF_Users_AuthProvider DEFAULT N'local',
-                CreatedUtc DATETIMEOFFSET NOT NULL CONSTRAINT DF_Users_CreatedUtc DEFAULT SYSDATETIMEOFFSET()
-            );
-        END;
-    """)
-    cursor.execute("""
-        IF COL_LENGTH(N'dbo.Users', N'Email') IS NULL
-            ALTER TABLE dbo.Users ADD Email NVARCHAR(254) NULL;
-        IF COL_LENGTH(N'dbo.Users', N'AuthProvider') IS NULL
-            ALTER TABLE dbo.Users ADD AuthProvider NVARCHAR(32) NOT NULL CONSTRAINT DF_Users_AuthProvider DEFAULT N'local';
-        IF COL_LENGTH(N'dbo.PredictionBatches', N'UserID') IS NULL
-            ALTER TABLE dbo.PredictionBatches ADD UserID BIGINT NULL;
-        IF COL_LENGTH(N'dbo.UserFeedback', N'UserID') IS NULL
-            ALTER TABLE dbo.UserFeedback ADD UserID BIGINT NULL;
-    """)
-    conn.commit()
+def _require_schema(cursor) -> None:
+    """Xác minh bảng/cột bắt buộc đã được tạo bằng bộ script 04_SQL_SERVER/ (không tự CREATE/ALTER)."""
+    missing_tables, missing_cols = _check_schema(cursor)
+    if missing_tables or missing_cols:
+        details = ', '.join(missing_tables + missing_cols)
+        raise RuntimeError(
+            f'Thiếu cấu trúc SQL Server ({details}). Hãy chạy bộ script trong 04_SQL_SERVER/ trước khi sử dụng.'
+        )
 
 
 def create_user(username: str, display_name: str, password: str) -> dict[str, Any]:
@@ -201,8 +244,8 @@ def create_user(username: str, display_name: str, password: str) -> dict[str, An
     pyodbc = _get_pyodbc()
     pw_hash, pw_salt = _hash_password(password)
     with pyodbc.connect(connection_string, timeout=8) as conn:
-        _ensure_auth_schema(conn)
         cursor = conn.cursor()
+        _require_schema(cursor)
         has_email_col = cursor.execute("SELECT CASE WHEN COL_LENGTH(N'dbo.Users', N'Email') IS NOT NULL THEN 1 ELSE 0 END").fetchone()[0] == 1
         if has_email_col:
             existing = cursor.execute(
@@ -242,8 +285,8 @@ def authenticate_user(username: str, password: str) -> dict[str, Any] | None:
         raise RuntimeError('Chưa kết nối được SQL Server để đăng nhập.')
     pyodbc = _get_pyodbc()
     with pyodbc.connect(connection_string, timeout=8) as conn:
-        _ensure_auth_schema(conn)
         cursor = conn.cursor()
+        _require_schema(cursor)
         has_email_col = cursor.execute("SELECT CASE WHEN COL_LENGTH(N'dbo.Users', N'Email') IS NOT NULL THEN 1 ELSE 0 END").fetchone()[0] == 1
         if has_email_col:
             row = cursor.execute("""
@@ -274,8 +317,8 @@ def upsert_oauth_user(email: str, display_name: str, provider: str = 'google') -
         raise RuntimeError('Chưa kết nối được SQL Server.')
     pyodbc = _get_pyodbc()
     with pyodbc.connect(connection_string, timeout=8) as conn:
-        _ensure_auth_schema(conn)
         cursor = conn.cursor()
+        _require_schema(cursor)
         row = cursor.execute(
             "SELECT TOP (1) UserID, Username, DisplayName, Email FROM dbo.Users WHERE Email = ? OR Username = ?",
             (clean_email, clean_email),
@@ -596,7 +639,7 @@ def list_user_feedback(status_filter: str = '', reason_filter: str = '',
                 'counts': counts,
             }
     except Exception as exc:
-        return {'available': False, 'error': str(exc), 'items': [], 'total': 0, 'counts': {}}
+        return {'available': False, 'error': _sanitize_sql_error(exc), 'items': [], 'total': 0, 'counts': {}}
 
 
 def update_feedback_status(feedback_id: int, new_status: str) -> bool:
@@ -608,8 +651,8 @@ def update_feedback_status(feedback_id: int, new_status: str) -> bool:
         return False
     pyodbc = _get_pyodbc()
     with pyodbc.connect(connection_string, timeout=8) as conn:
-        _ensure_auth_schema(conn)
         cursor = conn.cursor()
+        _require_schema(cursor)
         if not _feedback_has_extended_columns(cursor):
             return False
         cursor.execute("""
@@ -625,7 +668,7 @@ def update_feedback_status(feedback_id: int, new_status: str) -> bool:
 def record_prediction_batch(task: str, source_name: str, results: list[dict],
                              upload_bytes: int = 0, raw_bytes: bytes | None = None,
                              user_id: int | None = None) -> int | None:
-    """Store a prediction batch and every row in SQL Server; never writes to a local file database."""
+    """Store a prediction batch and every row in SQL Server atomically; never writes to a local file database."""
     connection_string = sql_server_connection_string()
     if not connection_string:
         _warn_persistence('lịch sử dự đoán', f'chưa cấu hình {SQL_CONNECTION_ENV}')
@@ -639,45 +682,49 @@ def record_prediction_batch(task: str, source_name: str, results: list[dict],
             index,
             None if result.get('text') is None else str(result.get('text')),
             int(code) if code in (0, 1) else None,
-            None if result.get('label_name') is None else str(result.get('label_name'))[:40],
+            None if result.get('label_name') is None else str(result.get('label_name'))[:100],
             str(result.get('status', 'unknown'))[:100],
         ))
 
     try:
         pyodbc = _get_pyodbc()
         with pyodbc.connect(connection_string, timeout=15) as conn:
-            cursor = conn.cursor()
-            if user_id is not None and _table_has_user_id(cursor, 'dbo.PredictionBatches'):
-                cursor.execute("""
-                    SET NOCOUNT ON;
-                    INSERT INTO dbo.PredictionBatches
-                        (Task, SourceName, [RowCount], UploadBytes, UploadSha256, UserID)
-                    OUTPUT INSERTED.BatchID
+            try:
+                cursor = conn.cursor()
+                if user_id is not None and _table_has_user_id(cursor, 'dbo.PredictionBatches'):
+                    cursor.execute("""
+                        SET NOCOUNT ON;
+                        INSERT INTO dbo.PredictionBatches
+                            (Task, SourceName, [RowCount], UploadBytes, UploadSha256, UserID)
+                        OUTPUT INSERTED.BatchID
+                        VALUES (?, ?, ?, ?, ?, ?)
+                    """, (task, str(source_name)[:260], len(rows), int(upload_bytes), digest,
+                          None if user_id is None else int(user_id)))
+                else:
+                    cursor.execute("""
+                        SET NOCOUNT ON;
+                        INSERT INTO dbo.PredictionBatches
+                            (Task, SourceName, [RowCount], UploadBytes, UploadSha256)
+                        OUTPUT INSERTED.BatchID
+                        VALUES (?, ?, ?, ?, ?)
+                    """, (task, str(source_name)[:260], len(rows), int(upload_bytes), digest))
+                batch_id = _read_inserted_id(cursor)
+                insert_sql = """
+                    INSERT INTO dbo.Predictions
+                        (BatchID, RowNumber, InputText, PredictedLabel, LabelName, Status)
                     VALUES (?, ?, ?, ?, ?, ?)
-                """, (task, str(source_name)[:260], len(rows), int(upload_bytes), digest,
-                      None if user_id is None else int(user_id)))
-            else:
-                cursor.execute("""
-                    SET NOCOUNT ON;
-                    INSERT INTO dbo.PredictionBatches
-                        (Task, SourceName, [RowCount], UploadBytes, UploadSha256)
-                    OUTPUT INSERTED.BatchID
-                    VALUES (?, ?, ?, ?, ?)
-                """, (task, str(source_name)[:260], len(rows), int(upload_bytes), digest))
-            batch_id = _read_inserted_id(cursor)
-            insert_sql = """
-                INSERT INTO dbo.Predictions
-                    (BatchID, RowNumber, InputText, PredictedLabel, LabelName, Status)
-                VALUES (?, ?, ?, ?, ?, ?)
-            """
-            values = [(batch_id, *row) for row in rows]
-            # Insert in chunks to keep memory and ODBC parameter batches bounded.
-            for start in range(0, len(values), 1000):
-                cursor.executemany(insert_sql, values[start:start + 1000])
-            conn.commit()
-            return batch_id
+                """
+                values = [(batch_id, *row) for row in rows]
+                for start in range(0, len(values), 1000):
+                    cursor.executemany(insert_sql, values[start:start + 1000])
+                conn.commit()
+                return batch_id
+            except Exception:
+                if hasattr(conn, 'rollback'):
+                    conn.rollback()
+                raise
     except Exception as exc:
-        _warn_persistence('lịch sử dự đoán', exc)
+        _warn_persistence('lịch sử dự đoán', _sanitize_sql_error(exc))
         return None
 
 
@@ -689,8 +736,8 @@ def list_prediction_batches(limit: int = 50, user_id: int | None = None) -> list
     pyodbc = _get_pyodbc()
     safe_limit = max(1, min(int(limit), 500))
     with pyodbc.connect(connection_string, timeout=8) as conn:
-        _ensure_auth_schema(conn)
         cursor = conn.cursor()
+        _require_schema(cursor)
         has_uid = _table_has_user_id(cursor, 'dbo.PredictionBatches')
         where_sql = ''
         params: list[Any] = []
@@ -763,7 +810,7 @@ def query_predictions_paginated(batch_id: int | None = None, label_filter: str =
     try:
         with pyodbc.connect(connection_string, timeout=10) as conn:
             cursor = conn.cursor()
-            if user_id is not None and _table_has_user_id(cursor, 'dbo.PredictionBatches'):
+            if _table_has_user_id(cursor, 'dbo.PredictionBatches'):
                 if user_id is not None:
                     where_clauses.append('b.UserID = ?')
                     params.append(int(user_id))
@@ -808,7 +855,7 @@ def query_predictions_paginated(batch_id: int | None = None, label_filter: str =
                 'page_size': safe_size,
             }
     except Exception as exc:
-        return {'available': False, 'error': str(exc), 'items': [], 'total': 0}
+        return {'available': False, 'error': _sanitize_sql_error(exc), 'items': [], 'total': 0}
 
 
 def get_predictions(batch_id: int, user_id: int | None = None) -> list[dict]:
