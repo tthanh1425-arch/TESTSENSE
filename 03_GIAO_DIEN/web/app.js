@@ -682,6 +682,149 @@ byId('back-batch').addEventListener('click', () => {
 });
 retryBtn.addEventListener('click', () => form.requestSubmit());
 
+const IS_STATIC_GITHUB_PAGES = location.hostname.endsWith('github.io');
+let _browserModelPromise = null;
+
+function loadBrowserModel() {
+  if (!_browserModelPromise) {
+    _browserModelPromise = fetch('browser_model.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  }
+  return _browserModelPromise;
+}
+
+function normalizeTextBrowser(raw) {
+  let s = String(raw ?? '').normalize('NFKC').replace(/’/g, "'");
+  s = s.replace(/^\s*rt\s+@[\w_]+\s*:?[ \t]*/i, ' ');
+  s = s.replace(/(?:https?:\/\/|www\.)\S+/gi, ' ');
+  s = s.replace(/<\s*user\s*>/gi, ' tsusertoken ');
+  s = s.replace(/@[\w_]+/g, ' tsusertoken ');
+  s = s.replace(/#(\w+)/g, ' $1 ');
+  s = s.toLowerCase();
+  const contr = {
+    "aint": "is not", "cant": "can not", "cannot": "can not", "wont": "will not",
+    "don't": "do not", "dont": "do not", "doesn't": "does not", "doesnt": "does not",
+    "didn't": "did not", "didnt": "did not", "isn't": "is not", "isnt": "is not",
+    "aren't": "are not", "arent": "are not", "wasn't": "was not", "wasnt": "was not",
+    "weren't": "were not", "werent": "were not", "haven't": "have not", "havent": "have not",
+    "hasn't": "has not", "hasnt": "has not", "won't": "will not", "can't": "can not",
+    "shouldn't": "should not", "wouldn't": "would not", "couldn't": "could not",
+  };
+  s = s.replace(/\b(?:don't|dont|doesn't|doesnt|didn't|didnt|isn't|isnt|aren't|arent|wasn't|wasnt|weren't|werent|haven't|havent|hasn't|hasnt|won't|wont|can't|cant|cannot|aint|shouldn't|wouldn't|couldn't)\b/g, (m) => contr[m] || m);
+  s = s.replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/_/g, ' ');
+  s = s.replace(/([a-z])\1{2,}/g, '$1');
+  s = s.replace(/\btsusertoken\b/g, '<user>');
+  return s.replace(/\s+/g, ' ').trim();
+}
+
+function hasVietnameseMarks(s) {
+  const letters = Array.from(s.toLowerCase()).filter((c) => /\p{L}/u.test(c));
+  if (!letters.length) return false;
+  const vi = 'àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ';
+  const cnt = letters.filter((c) => vi.includes(c)).length;
+  return cnt / letters.length > 0.03;
+}
+
+function computeTfidfVector(cleaned, idfMap) {
+  const tokens = cleaned.match(/<user>|[a-z0-9]+/g) || [];
+  const counts = Object.create(null);
+  for (let i = 0; i < tokens.length; i++) {
+    const u = tokens[i];
+    if (idfMap[u] !== undefined) counts[u] = (counts[u] || 0) + 1;
+    if (i + 1 < tokens.length) {
+      const b = u + ' ' + tokens[i + 1];
+      if (idfMap[b] !== undefined) counts[b] = (counts[b] || 0) + 1;
+    }
+  }
+  const rawVec = Object.create(null);
+  let normSq = 0;
+  for (const [term, tf] of Object.entries(counts)) {
+    const val = (1 + Math.log(tf)) * idfMap[term];
+    rawVec[term] = val;
+    normSq += val * val;
+  }
+  const norm = Math.sqrt(normSq) || 1;
+  for (const term of Object.keys(rawVec)) rawVec[term] /= norm;
+  return rawVec;
+}
+
+async function inferInBrowser(rawInput) {
+  const t0 = performance.now();
+  const text = String(rawInput || '').trim();
+  if (!text) return { error: { message: 'Chưa có nội dung', detail: 'Hãy dán nội dung bình luận để phân tích.' } };
+  if (/^(?:https?:\/\/|www\.|(?:x|twitter)\.com\/)\S+$/i.test(text)) {
+    return { error: { message: 'TextSense chỉ phân tích nội dung bình luận', detail: 'Hãy mở liên kết và dán riêng phần văn bản.' } };
+  }
+  const cleaned = normalizeTextBrowser(text);
+  if (!cleaned) return { error: { message: 'Văn bản rỗng', detail: 'Không có nội dung hợp lệ sau khi chuẩn hóa.' } };
+  if (hasVietnameseMarks(cleaned)) {
+    return { error: { message: 'Không thể phân loại văn bản', detail: 'Văn bản có dấu tiếng Việt; mô hình được huấn luyện trên dữ liệu tiếng Anh, không trả nhãn.' } };
+  }
+  const bm = await loadBrowserModel();
+  if (!bm) return { error: { message: 'Không tải được mô hình trình duyệt', detail: 'Thiếu tệp browser_model.json.' } };
+
+  const vec = computeTfidfVector(cleaned, bm.binary.idf);
+  let logit = bm.binary.intercept;
+  const hateTerms = [];
+  const nonHateTerms = [];
+  for (const [term, val] of Object.entries(vec)) {
+    const w = bm.binary.coef[term];
+    if (w !== undefined) {
+      const contrib = val * w;
+      logit += contrib;
+      if (contrib > 1e-6) hateTerms.push({ term, contribution: Number(contrib.toFixed(4)), weight: w, direction: 'hate' });
+      else if (contrib < -1e-6) nonHateTerms.push({ term, contribution: Number(contrib.toFixed(4)), weight: w, direction: 'non_hate' });
+    }
+  }
+  hateTerms.sort((a, b) => b.contribution - a.contribution);
+  nonHateTerms.sort((a, b) => a.contribution - b.contribution);
+
+  const prob = 1 / (1 + Math.exp(-logit));
+  const thr = bm.binary.threshold;
+  const code = prob >= thr ? 1 : 0;
+
+  let contentType = null;
+  if (code === 1 && bm.content_type) {
+    const tVec = computeTfidfVector(cleaned, bm.content_type.idf);
+    const classes = bm.content_type.classes;
+    const scores = bm.content_type.intercept.slice();
+    for (const [term, val] of Object.entries(tVec)) {
+      const wArr = bm.content_type.coef[term];
+      if (wArr) {
+        for (let c = 0; c < classes.length; c++) scores[c] += val * wArr[c];
+      }
+    }
+    let bestC = 0;
+    for (let c = 1; c < classes.length; c++) if (scores[c] > scores[bestC]) bestC = c;
+    const ctCode = classes[bestC];
+    const viLabels = { race: 'Phân biệt chủng tộc (race)', gender: 'Phân biệt giới tính (gender)', both: 'Cả chủng tộc & giới tính (both)' };
+    contentType = { code: ctCode, label: viLabels[ctCode] || ctCode };
+  }
+
+  return {
+    label: code === 1 ? 'negative' : 'nonnegative',
+    code,
+    label_name: code === 1 ? 'Có nội dung tiêu cực' : 'Không phát hiện nội dung tiêu cực',
+    detection_status: code === 1 ? outcomes.negative.title : outcomes.nonnegative.title,
+    content_type: contentType,
+    explanation: {
+      available: true,
+      cleaned_text: cleaned,
+      hate_terms: hateTerms.slice(0, 6),
+      non_hate_terms: nonHateTerms.slice(0, 6),
+      notice: 'Giải thích dựa trên trọng số tuyến tính (TF-IDF × hệ số Logistic Regression L1) chạy trực tiếp trên trình duyệt (GitHub Pages).'
+    },
+    text,
+    status: 'ok',
+    probability: prob,
+    threshold: thr,
+    confidence: prob,
+    processing_time: Number(((performance.now() - t0) / 1000).toFixed(6)),
+    analyzed_at: new Date().toISOString(),
+    history_saved: null,
+    sentence_analysis: { available: false, mixed: false, sentences: [] },
+  };
+}
+
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
   const value = input.value.trim();
@@ -697,6 +840,17 @@ form.addEventListener('submit', async (event) => {
   setState('work');
 
   try {
+    if (IS_STATIC_GITHUB_PAGES) {
+      const staticRes = await inferInBrowser(value);
+      if (req !== revision) return;
+      if (staticRes.error) {
+        showError(staticRes.error.message, staticRes.error.detail, false);
+        return;
+      }
+      showClassification(staticRes, 'single');
+      progressMsg.textContent = '';
+      return;
+    }
     const response = await fetch('/api/analyze', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
