@@ -68,7 +68,8 @@ MODEL_TASK = 'binary'
 MODEL_PATH = OUTPUT / 'best_model.joblib'
 MODEL_CARD_PATH = BASE_DIR.parent / '01_TRAIN_MODEL' / 'model_card.json'
 METRICS_PATH = MODEL_CARD_PATH
-DEFAULT_PORT = int(os.environ.get('TEXTSENSE_PORT', '8502'))
+DEFAULT_HOST = os.environ.get('TEXTSENSE_HOST', '127.0.0.1').strip() or '127.0.0.1'
+DEFAULT_PORT = int(os.environ.get('PORT') or os.environ.get('TEXTSENSE_PORT', '8502'))
 FRIENDLY_LABELS = {
     0: 'Chưa phát hiện: Chưa phát hiện dấu hiệu phản cảm theo ngưỡng',
     1: 'Cần xem xét: Có dấu hiệu phản cảm',
@@ -1259,13 +1260,23 @@ class TextSenseHandler(BaseHTTPRequestHandler):
         return {'Set-Cookie': f'{SESSION_COOKIE_NAME}={token}; Path=/; HttpOnly; SameSite=Lax{secure_flag}; Max-Age={SESSION_TTL_SECONDS}'}
 
     def _check_csrf(self) -> bool:
-        allowed = {f'http://127.0.0.1:{self.server.server_port}',
-                   f'http://localhost:{self.server.server_port}'}
+        allowed = {
+            f'http://127.0.0.1:{self.server.server_port}',
+            f'http://localhost:{self.server.server_port}',
+        }
+        req_host = self.headers.get('Host', '').strip()
+        if req_host:
+            allowed.add(f'http://{req_host}')
+            allowed.add(f'https://{req_host}')
+        extra_origins = os.environ.get('TEXTSENSE_ALLOWED_ORIGINS', '')
+        for item in extra_origins.split(','):
+            if item.strip():
+                allowed.add(item.strip().rstrip('/'))
         sec_fetch = self.headers.get('Sec-Fetch-Site', '').strip().lower()
         if sec_fetch == 'cross-site':
             return False
         origin = self.headers.get('Origin')
-        if origin and origin not in allowed:
+        if origin and origin.rstrip('/') not in allowed:
             return False
         referer = self.headers.get('Referer')
         if referer:
@@ -2047,13 +2058,13 @@ _server = None
 _server_lock = threading.Lock()
 
 
-def start_local_server(port: int = DEFAULT_PORT):
+def start_local_server(port: int = DEFAULT_PORT, host: str = DEFAULT_HOST):
     global _server
     with _server_lock:
         if _server is not None:
             return _server
         preload_model()
-        server = ThreadingHTTPServer(('127.0.0.1', port), TextSenseHandler)
+        server = ThreadingHTTPServer((host, port), TextSenseHandler)
         server.daemon_threads = True
         threading.Thread(target=server.serve_forever, name='TextSenseHTTP', daemon=True).start()
         _server = server

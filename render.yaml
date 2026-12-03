@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: textsense-web
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: TEXTSENSE_HOST
+        value: "0.0.0.0"
+      - key: TEXTSENSE_SESSION_SECRET
+        generateValue: true
+      - key: TEXTSENSE_ADMIN_USERS
+        value: "admin"
+      - key: TEXTSENSE_SQLSERVER_CONNECTION_STRING
+        sync: false

@@ -13,6 +13,8 @@ env/
 00_DU_LIEU/raw/
 01_TRAIN_MODEL/outputs/roberta_hate_speech/
 *.joblib
+!01_TRAIN_MODEL/outputs/best_model.joblib
+!01_TRAIN_MODEL/outputs/type_model.joblib
 *.zip
 
 # Secrets & local config

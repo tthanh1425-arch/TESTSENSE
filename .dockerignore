@@ -1,0 +1,13 @@
+.git
+.venv
+.venv*
+__pycache__
+*.pyc
+.pytest_cache
+00_DU_LIEU/raw
+01_TRAIN_MODEL/outputs/roberta_hate_speech
+03_GIAO_DIEN/.session_secret
+03_GIAO_DIEN/.revoked_sessions.json
+*.zip
+*.rar
+SQLQuery1.sql
