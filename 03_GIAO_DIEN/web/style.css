@@ -4473,3 +4473,13 @@ body {
     background-repeat: no-repeat !important;
   }
 }
+
+
+/* CSP-safe helpers & GĐ8 result/model-card blocks (matched to V8 theme) */
+.surface-full { grid-column: 1 / -1; min-width: 0; }
+.stats-two-col-spaced { margin-top: 16px; }
+.mi-ethics-note { margin-top: 10px; }
+.result-disclaimer { margin-top: 8px; font-size: 0.85rem; opacity: 0.85; }
+.result-content-type { margin: 6px 0 4px; font-weight: 700; font-size: 0.92rem; }
+.result-explanation { margin-top: 14px; }
+.explanation-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }

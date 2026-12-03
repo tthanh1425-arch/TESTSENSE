@@ -198,12 +198,14 @@
                 <button id="back-input" class="text-button back" type="button">← Nhập bình luận mới</button>
                 <button id="back-batch" class="text-button back" type="button" hidden>← Quay lại phân tích tệp dữ
                   liệu</button>
+                <button id="profanity-mask-toggle" class="text-button" type="button" aria-pressed="true">Che từ nhạy cảm: Bật</button>
                 <span id="result-timestamp" class="result-timestamp"></span>
               </div>
 
               <div class="result-banner" id="result-banner">
                 <span class="result-label" id="result-label">Kết quả phân loại</span>
                 <h3 id="result-title" tabindex="-1"></h3>
+                <p id="result-content-type" class="result-content-type" hidden></p>
                 <p id="result-confidence" class="result-confidence" hidden></p>
                 <div id="result-prob-bar" class="prob-bar-wrap" hidden>
                   <div class="prob-bar-track" aria-hidden="true">
@@ -214,7 +216,7 @@
                 </div>
                 <p id="result-detail" class="intro"></p>
                 <p id="result-sentence-summary" class="result-sentence-summary" hidden></p>
-                <p id="result-disclaimer" class="result-disclaimer" style="margin-top:8px;font-size:0.85rem;opacity:0.85;">TextSense là công cụ hỗ trợ phát hiện nội dung có khả năng mang tính phân biệt chủng tộc hoặc giới tính. Xác suất dự đoán chưa được hiệu chuẩn và chỉ mang tính tham khảo hỗ trợ kiểm duyệt, không thay thế đánh giá của con người.</p>
+                <p id="result-disclaimer" class="result-disclaimer">TextSense là công cụ hỗ trợ phát hiện nội dung có khả năng mang tính phân biệt chủng tộc hoặc giới tính. Xác suất dự đoán chưa được hiệu chuẩn và chỉ mang tính tham khảo hỗ trợ kiểm duyệt, không thay thế đánh giá của con người.</p>
               </div>
 
               <p id="history-warning" class="history-warning" role="status" hidden>
@@ -225,6 +227,12 @@
                 <h4>Nội dung đã phân tích</h4>
                 <blockquote id="result-quote"></blockquote>
               </div>
+
+              <section id="result-explanation" class="result-explanation" hidden aria-label="Giải thích từ khóa ảnh hưởng">
+                <h4>Từ khóa ảnh hưởng đến quyết định</h4>
+                <div id="result-explanation-chips" class="explanation-chips"></div>
+                <p id="result-explanation-note" class="card-note"></p>
+              </section>
 
               <details id="sentence-breakdown" class="sentence-breakdown" open hidden>
                 <summary class="sentence-breakdown-heading">
@@ -726,7 +734,7 @@
             <p class="card-note">Đối chiếu <strong>Nhãn dự đoán</strong> của TextSense với <strong>Nhãn tham
                 chiếu</strong> có sẵn trong tệp tải lên (ánh xạ nhãn gốc -1 → 1; 0 và +1 → 0).</p>
             <div id="ref-eval-metrics" class="kpi-strip"></div>
-            <div class="stats-two-col" style="margin-top:16px">
+            <div class="stats-two-col stats-two-col-spaced">
               <div>
                 <h4 class="card-title">Phân bố nhãn tham chiếu gốc</h4>
                 <div id="dash-original-bars" class="insight-bars"></div>
@@ -776,12 +784,32 @@
           </ul>
         </article>
 
-        <article class="surface" style="grid-column: 1 / -1;">
+        <article class="surface surface-full">
+          <h3>So sánh các mô hình thực nghiệm (Validation)</h3>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Mô hình</th>
+                  <th>Accuracy</th>
+                  <th>F1 lớp 1</th>
+                  <th>Macro-F1</th>
+                  <th>PR-AUC</th>
+                </tr>
+              </thead>
+              <tbody id="mi-comparison-tbody">
+                <tr><td colspan="5">Đang tải bảng so sánh từ model_card.json…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="surface surface-full">
           <h3>Giới hạn mô hình &amp; Lưu ý kiểm duyệt</h3>
           <ul id="mi-limitations" class="info-list">
             <li>Đang tải danh sách giới hạn…</li>
           </ul>
-          <p id="mi-ethics" class="intro" style="margin-top: 10px;"></p>
+          <p id="mi-ethics" class="intro mi-ethics-note"></p>
         </article>
       </div>
     </section>

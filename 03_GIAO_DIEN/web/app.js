@@ -1,11 +1,61 @@
 'use strict';
 
+// Cho phép nối GitHub Pages với backend Cloud (Railway / Render) qua ?api=https://... hoặc localStorage
+const _apiQuery = new URLSearchParams(location.search).get('api');
+if (_apiQuery && /^https?:\/\/[A-Za-z0-9._:-]+$/i.test(_apiQuery.trim())) {
+  localStorage.setItem('textsense_api_base', _apiQuery.trim().replace(/\/+$/, ''));
+}
+const API_BASE = (localStorage.getItem('textsense_api_base') || '').replace(/\/+$/, '');
+if (API_BASE) {
+  const _origFetch = window.fetch.bind(window);
+  window.fetch = (input, init = {}) => {
+    if (typeof input === 'string' && input.startsWith('/api/')) {
+      return _origFetch(API_BASE + input, { credentials: 'include', ...init });
+    }
+    return _origFetch(input, init);
+  };
+}
+const IS_STATIC_GITHUB_PAGES = location.hostname.endsWith('github.io') && !API_BASE;
+
 const byId = (id) => document.getElementById(id);
 const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const formatNumber = (n) => Number(n || 0).toLocaleString('vi-VN');
 const formatBytes = (n) => n >= 1048576
   ? (n / 1048576).toLocaleString('vi-VN', { maximumFractionDigits: 2 }) + ' MB'
   : (n / 1024).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' KB';
+
+// Profanity masking (mặc định BẬT, đồng bộ giữa trang chủ #hero-sensitive và kết quả #profanity-mask-toggle)
+let profanityMaskEnabled = true;
+const PROFANITY_RE = /\b(fuck(?:ing|ed|er|ers|s)?|shit(?:ty|s)?|bitch(?:es|ing)?|asshole(?:s)?|bastard(?:s)?|cunt(?:s)?|dick(?:s)?|whore(?:s)?|slut(?:s)?|nigg(?:er|ers|a|as)|faggot(?:s)?|fag(?:s)?|retard(?:ed|s)?|kike(?:s)?|spic(?:s)?|chink(?:s)?|wetback(?:s)?|tranny|dyke(?:s)?|stfu|wtf|bullshit|dumbass)\b/gi;
+
+function maskProfanity(text) {
+  const s = String(text ?? '');
+  if (!profanityMaskEnabled) return s;
+  return s.replace(PROFANITY_RE, (m) => m[0] + '*'.repeat(Math.max(2, m.length - 1)));
+}
+
+function syncProfanityControls() {
+  const heroCb = byId('hero-sensitive');
+  const toggleBtn = byId('profanity-mask-toggle');
+  if (heroCb) heroCb.checked = profanityMaskEnabled;
+  if (toggleBtn) {
+    toggleBtn.setAttribute('aria-pressed', String(profanityMaskEnabled));
+    toggleBtn.textContent = profanityMaskEnabled ? 'Che từ nhạy cảm: Bật' : 'Che từ nhạy cảm: Tắt';
+  }
+  if (typeof lastResult !== 'undefined' && lastResult) {
+    const q = byId('result-quote');
+    if (q) q.textContent = maskProfanity(lastResult.text);
+  }
+}
+
+byId('hero-sensitive')?.addEventListener('change', (e) => {
+  profanityMaskEnabled = Boolean(e.target.checked);
+  syncProfanityControls();
+});
+byId('profanity-mask-toggle')?.addEventListener('click', () => {
+  profanityMaskEnabled = !profanityMaskEnabled;
+  syncProfanityControls();
+});
 
 const outcomes = {
   nonnegative: {
@@ -84,8 +134,14 @@ async function refreshHealth() {
       pill.dataset.ok = 'false';
     }
   } catch {
-    txt.textContent = 'Mất kết nối';
-    pill.dataset.ok = 'false';
+    if (IS_STATIC_GITHUB_PAGES) {
+      txt.textContent = 'GitHub Pages (UI tĩnh)';
+      pill.dataset.ok = 'true';
+      pill.title = 'Đang xem giao diện trên GitHub Pages; mở http://127.0.0.1:8502 tại máy hoặc nối backend Cloud để dùng AI & SQL Server.';
+    } else {
+      txt.textContent = 'Mất kết nối';
+      pill.dataset.ok = 'false';
+    }
   }
 }
 refreshHealth();
@@ -198,7 +254,10 @@ byId('auth-logout-btn').addEventListener('click', async () => {
 
 refreshAuth();
 
-fetch('/api/model-info').then((r) => (r.ok ? r.json() : null)).then((data) => {
+fetch('/api/model-info')
+  .then((r) => (r.ok ? r.json() : Promise.reject(new Error('no-api'))))
+  .catch(() => (IS_STATIC_GITHUB_PAGES ? fetch('../../01_TRAIN_MODEL/model_card.json').then((r) => (r.ok ? r.json() : null)).catch(() => null) : null))
+  .then((data) => {
   if (!data) return;
   const setText = (id, val) => {
     const el = byId(id);
@@ -273,6 +332,22 @@ fetch('/api/model-info').then((r) => (r.ok ? r.json() : null)).then((data) => {
     limList.replaceChildren();
     for (const lim of data.limitations) {
       limList.append(appendText('li', '', lim));
+    }
+  }
+  const cmpBody = byId('mi-comparison-tbody');
+  const cmpRows = data.model_comparison_validation || [];
+  if (cmpBody && Array.isArray(cmpRows) && cmpRows.length) {
+    cmpBody.replaceChildren();
+    for (const row of cmpRows) {
+      const tr = document.createElement('tr');
+      tr.append(
+        appendText('td', '', row.model || row.name || '-'),
+        appendText('td', '', row.Accuracy != null ? pct(row.Accuracy) : '-'),
+        appendText('td', '', row.F1 != null ? pct(row.F1) : '-'),
+        appendText('td', '', row.Macro_F1 != null ? pct(row.Macro_F1) : (row['Macro-F1'] != null ? pct(row['Macro-F1']) : '-')),
+        appendText('td', '', row['PR-AUC'] != null ? pct(row['PR-AUC']) : '-')
+      );
+      cmpBody.append(tr);
     }
   }
   setText('mi-ethics', data.ethical_considerations || '');
@@ -448,7 +523,38 @@ function showClassification(payload, origin = 'single', rowNumber = 0) {
   const ts = payload.analyzed_at ? new Date(payload.analyzed_at) : new Date();
   byId('result-timestamp').textContent = ts.toLocaleString('vi-VN');
   renderSentenceBreakdown(payload.sentence_analysis);
-  byId('result-quote').textContent = payload.text;
+  byId('result-quote').textContent = maskProfanity(payload.text);
+  const ctEl = byId('result-content-type');
+  if (ctEl) {
+    if (payload.content_type && payload.content_type.label) {
+      ctEl.textContent = `Nhóm nội dung gợi ý: ${payload.content_type.label}`;
+      ctEl.hidden = false;
+    } else {
+      ctEl.hidden = true;
+    }
+  }
+  const explBox = byId('result-explanation');
+  const explChips = byId('result-explanation-chips');
+  const explNote = byId('result-explanation-note');
+  if (explBox && explChips) {
+    const terms = Array.isArray(payload.explanation?.top_terms) ? payload.explanation.top_terms : [];
+    explChips.replaceChildren();
+    if (terms.length > 0) {
+      for (const item of terms.slice(0, 8)) {
+        const sign = Number(item.contribution || 0) >= 0 ? '+' : '';
+        const chip = appendText(
+          'span',
+          Number(item.contribution || 0) >= 0 ? 'badge badge-neg' : 'badge badge-nonneg',
+          `${maskProfanity(item.term)} (${sign}${Number(item.contribution || 0).toFixed(2)})`
+        );
+        explChips.append(chip);
+      }
+      if (explNote) explNote.textContent = payload.explanation?.note || 'Trọng số TF-IDF + Logistic Regression minh họa từ khóa ảnh hưởng.';
+      explBox.hidden = false;
+    } else {
+      explBox.hidden = true;
+    }
+  }
   byId('history-warning').hidden = origin !== 'single' || payload.history_saved !== false;
   byId('entry').hidden = true;
   resultBox.hidden = false;
@@ -712,9 +818,18 @@ async function loadHistoryPredictions() {
     const res = await fetch('/api/history/predictions?' + params.toString());
     const data = await res.json().catch(() => ({}));
     tbody.replaceChildren();
+    if (res.status === 401 || data.auth_required) {
+      statusEl.textContent = 'Vui lòng đăng nhập để xem lịch sử phân tích cá nhân.';
+      return;
+    }
     if (!res.ok || !data.available) {
-      statusEl.textContent = data.error
-        ? `Chưa kết nối được SQL Server (${data.error})`
+      if (IS_STATIC_GITHUB_PAGES) {
+        statusEl.textContent = 'Đang mở bản tĩnh trên GitHub Pages (chưa nối backend Cloud/SQL Server). Hãy mở http://127.0.0.1:8502 tại máy hoặc nối backend Cloud để xem lịch sử SQL Server.';
+        return;
+      }
+      const errDetail = data.error || data.message || '';
+      statusEl.textContent = errDetail
+        ? `Chưa kết nối được SQL Server (${errDetail})`
         : 'Chưa kết nối được SQL Server để đọc lịch sử. Hãy đặt biến TEXTSENSE_SQLSERVER_CONNECTION_STRING trước khi chạy serve_textsense.py.';
       return;
     }
