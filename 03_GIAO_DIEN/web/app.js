@@ -61,25 +61,56 @@ if (maskToggleBtn) {
   });
 }
 
-// ---------- Navigation (5 main areas, no numbers) ----------
+// ---------- Navigation (4 focused app views; Thống kê is a sub-tab inside Phân tích tệp dữ liệu) ----------
 const navLinks = Array.from(document.querySelectorAll('.main-nav a[data-nav]'));
+const appSections = ['trang-chu', 'phan-tich', 'hang-loat', 'thong-tin-mo-hinh'];
+const subtabBatchRun = byId('subtab-batch-run');
+const subtabBatchStats = byId('subtab-batch-stats');
+const panelBatchRun = byId('panel-batch-run');
+const panelBatchStats = byId('thong-ke');
+
+function setBatchSubTab(tab) {
+  const isStats = tab === 'stats';
+  if (subtabBatchRun) subtabBatchRun.setAttribute('aria-selected', String(!isStats));
+  if (subtabBatchStats) subtabBatchStats.setAttribute('aria-selected', String(isStats));
+  if (panelBatchRun) panelBatchRun.hidden = isStats;
+  if (panelBatchStats) panelBatchStats.hidden = !isStats;
+}
+
+if (subtabBatchRun) subtabBatchRun.addEventListener('click', () => setBatchSubTab('run'));
+if (subtabBatchStats) subtabBatchStats.addEventListener('click', () => setBatchSubTab('stats'));
+
 function setActiveNav(id) {
+  let target = id;
+  if (id === 'thong-ke') {
+    target = 'hang-loat';
+    setBatchSubTab('stats');
+  } else if (id === 'hang-loat') {
+    setBatchSubTab('run');
+  }
+  if (!appSections.includes(target)) target = 'trang-chu';
   for (const link of navLinks) {
-    if (link.dataset.nav === id) link.setAttribute('aria-current', 'location');
+    if (link.dataset.nav === target) link.setAttribute('aria-current', 'location');
     else link.removeAttribute('aria-current');
   }
+  for (const secId of appSections) {
+    const el = byId(secId);
+    if (el) el.hidden = secId !== target;
+  }
 }
+
 for (const link of document.querySelectorAll('[data-nav], [data-goto]')) {
   link.addEventListener('click', (e) => {
     const targetId = link.dataset.nav || link.dataset.goto;
-    const targetEl = byId(targetId);
-    if (!targetEl) return;
+    if (!appSections.includes(targetId) && targetId !== 'thong-ke') return;
     e.preventDefault();
     setActiveNav(targetId);
-    history.replaceState(null, '', '#' + targetId);
-    targetEl.scrollIntoView({ behavior: prefersReducedMotion.matches ? 'auto' : 'smooth', block: 'start' });
+    history.replaceState(null, '', '#' + (targetId === 'thong-ke' ? 'hang-loat' : targetId));
+    window.scrollTo({ top: 0, behavior: prefersReducedMotion.matches ? 'auto' : 'smooth' });
   });
 }
+
+setActiveNav((location.hash || '#trang-chu').slice(1));
 
 // ---------- Health & Model Info ----------
 async function refreshHealth() {
@@ -102,8 +133,14 @@ async function refreshHealth() {
       pill.dataset.ok = 'false';
     }
   } catch {
-    txt.textContent = 'Mất kết nối';
-    pill.dataset.ok = 'false';
+    if (location.hostname.endsWith('github.io')) {
+      txt.textContent = 'GitHub Pages (UI tĩnh)';
+      pill.dataset.ok = 'true';
+      pill.title = 'Đang xem giao diện trên GitHub Pages; chạy serve_textsense.py tại máy để dùng AI và SQL Server.';
+    } else {
+      txt.textContent = 'Mất kết nối';
+      pill.dataset.ok = 'false';
+    }
   }
 }
 refreshHealth();
@@ -216,7 +253,10 @@ byId('auth-logout-btn').addEventListener('click', async () => {
 
 refreshAuth();
 
-fetch('/api/model-info').then((r) => (r.ok ? r.json() : null)).then((data) => {
+fetch('/api/model-info')
+  .then((r) => (r.ok ? r.json() : Promise.reject()))
+  .catch(() => fetch('../../01_TRAIN_MODEL/model_card.json').then((r) => (r.ok ? r.json() : null)))
+  .then((data) => {
   if (!data) return;
   const setText = (id, val) => {
     const el = byId(id);
@@ -233,14 +273,14 @@ fetch('/api/model-info').then((r) => (r.ok ? r.json() : null)).then((data) => {
 
   setText('mi-model-name', data.model_name || data.model);
   setText('mi-model-version', data.model_version || '1.0');
-  setText('mi-training-date', data.training_date || '—');
+  setText('mi-training-date', data.training_date || '-');
   setText(
     'mi-algo',
-    `${data.model_type || ''} (C=${params.C ?? '—'}, ${params.solver ?? ''}, TF-IDF ${JSON.stringify(fe.ngram_range || [1, 2])}, max_features=${formatNumber(fe.max_features || 10000)})`
+    `${data.model_type || ''} (C=${params.C ?? '-'}, ${params.solver ?? ''}, TF-IDF ${JSON.stringify(fe.ngram_range || [1, 2])}, max_features=${formatNumber(fe.max_features || 10000)})`
   );
   setText(
     'mi-dataset',
-    `${data.training_dataset || 'HateXplain'} — Train: ${formatNumber(sz.train)}, Val: ${formatNumber(sz.validation)}, Test: ${formatNumber(sz.test)}`
+    `${data.training_dataset || 'HateXplain'} - Train: ${formatNumber(sz.train)}, Val: ${formatNumber(sz.validation)}, Test: ${formatNumber(sz.test)}`
   );
   if (dec.value != null) {
     setText('mi-threshold', `${Number(dec.value).toFixed(6)} (${(Number(dec.value) * 100).toFixed(2)}%)`);
@@ -573,12 +613,13 @@ function showClassification(payload, origin = 'single', rowNumber = 0) {
   }, prefersReducedMotion.matches ? 0 : 180);
   resultTitle.focus({ preventScroll: true });
   if (origin === 'batch') {
+    setActiveNav('phan-tich');
     setSection2Tab('single');
     byId('batch-detail-position').textContent = formatNumber(rowNumber) + ' / ' + formatNumber(batchState?.filteredRows.length || 0);
     const idx = batchState?.filteredRows.findIndex((r) => r.rowNumber === rowNumber) ?? -1;
     byId('batch-detail-prev').disabled = idx <= 0;
     byId('batch-detail-next').disabled = idx < 0 || idx >= (batchState?.filteredRows.length || 0) - 1;
-    byId('phan-tich').scrollIntoView({ behavior: prefersReducedMotion.matches ? 'auto' : 'smooth', block: 'start' });
+    window.scrollTo({ top: 0, behavior: prefersReducedMotion.matches ? 'auto' : 'smooth' });
   }
 }
 
@@ -636,7 +677,8 @@ clearBtn.addEventListener('click', () => returnToInput(true));
 byId('new-comment').addEventListener('click', () => returnToInput(true));
 byId('back-input').addEventListener('click', () => returnToInput(false));
 byId('back-batch').addEventListener('click', () => {
-  byId('hang-loat').scrollIntoView({ behavior: prefersReducedMotion.matches ? 'auto' : 'smooth', block: 'start' });
+  setActiveNav('hang-loat');
+  window.scrollTo({ top: 0, behavior: prefersReducedMotion.matches ? 'auto' : 'smooth' });
 });
 retryBtn.addEventListener('click', () => form.requestSubmit());
 
@@ -854,7 +896,7 @@ async function loadHistoryPredictions() {
       tdBadge.append(appendText('span', cls, row.label_name || row.status || 'Không xác định'));
       tr.append(tdBadge);
 
-      const timeStr = row.created_utc ? new Date(row.created_utc).toLocaleString('vi-VN') : '—';
+      const timeStr = row.created_utc ? new Date(row.created_utc).toLocaleString('vi-VN') : '-';
       tr.append(appendText('td', '', timeStr));
 
       const tdAct = document.createElement('td');
@@ -926,9 +968,9 @@ async function loadFeedbackList() {
       const loc = item.batch_id ? `${item.source_name} (Phiên #${item.batch_id}${item.row_number ? ' · STT ' + item.row_number : ''})` : item.source_name;
       tr.append(appendText('td', '', loc));
       tr.append(appendText('td', '', (item.input_text || '(không đính kèm)').slice(0, 120)));
-      tr.append(appendText('td', '', item.model_prediction || '—'));
-      tr.append(appendText('td', '', item.suggested_label || '—'));
-      tr.append(appendText('td', '', (item.reason_category || '') + (item.user_note ? ' — ' + item.user_note : '')));
+      tr.append(appendText('td', '', item.model_prediction || '-'));
+      tr.append(appendText('td', '', item.suggested_label || '-'));
+      tr.append(appendText('td', '', (item.reason_category || '') + (item.user_note ? ' - ' + item.user_note : '')));
       tr.append(appendText('td', '', item.review_status || 'Chờ xem xét'));
 
       const tdAct = document.createElement('td');
@@ -1351,7 +1393,7 @@ function renderBatchPage(page) {
     tdBadge.append(appendText('span', badgeCls, badgeText));
     tr.append(tdBadge);
 
-    tr.append(appendText('td', '', item.labelKey === 'negative' && item.contentType ? item.contentType : '—'));
+    tr.append(appendText('td', '', item.labelKey === 'negative' && item.contentType ? item.contentType : '-'));
 
     const tdAct = document.createElement('td');
     tdAct.style.whiteSpace = 'nowrap';
@@ -1400,7 +1442,7 @@ async function openBatchRow(item) {
       title: `Dòng STT ${item.rowNumber}`,
       labelName: 'Bỏ qua / không hợp lệ',
       labelCode: null,
-      sourceInfo: `Lô #${batchState?.batchId || '—'}`,
+      sourceInfo: `Lô #${batchState?.batchId || '-'}`,
       text: item.text || '(Trống)'
     });
     return;
@@ -1564,7 +1606,7 @@ function renderTermFrequencyExplorer() {
     tr.append(appendText('td', '', item.term));
     tr.append(appendText('td', '', formatNumber(item.count)));
     tr.append(appendText('td', '', formatNumber(item.documents ?? item.count)));
-    const rate = item.doc_rate != null ? (item.doc_rate * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + '%' : '—';
+    const rate = item.doc_rate != null ? (item.doc_rate * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + '%' : '-';
     tr.append(appendText('td', '', rate));
     const tdBtn = document.createElement('td');
     const btn = appendText('button', 'text-button', 'Xem bình luận');

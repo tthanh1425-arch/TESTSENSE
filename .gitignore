@@ -11,6 +11,7 @@ env/
 
 # Raw data & large binaries / models
 00_DU_LIEU/raw/
+01_TRAIN_MODEL/outputs/roberta_hate_speech/
 *.joblib
 *.zip
 

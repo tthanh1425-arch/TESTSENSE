@@ -215,6 +215,8 @@ def predict(model_path, texts, batch_size=512):
 
 
 TYPE_MODEL_PATH = OUTPUT / 'type_model.joblib'
+ROBERTA_MODEL_DIR = OUTPUT / 'roberta_hate_speech'
+ROBERTA_THRESHOLD = 0.50
 TYPE_LABELS_VI = {
     'race': 'Phân biệt chủng tộc (race)',
     'gender': 'Phân biệt giới tính (gender)',
@@ -326,6 +328,102 @@ def explain_prediction(model_path, text, top_k=6):
         'non_hate_terms': non_hate_terms[:top_k],
         'notice': EXPLANATION_NOTICE,
     }
+
+
+@lru_cache(maxsize=1)
+def _load_roberta_cached(dir_text):
+    import torch
+    from transformers import AutoModelForSequenceClassification, AutoTokenizer
+
+    tokenizer = AutoTokenizer.from_pretrained(dir_text, local_files_only=True)
+    model = AutoModelForSequenceClassification.from_pretrained(dir_text, local_files_only=True)
+    model.eval()
+    hate_idx = next(
+        (i for i, lbl in model.config.id2label.items() if 'hate' in str(lbl).lower() and 'not' not in str(lbl).lower()),
+        1,
+    )
+    return tokenizer, model, int(hate_idx), torch
+
+
+def is_roberta_available(model_dir=ROBERTA_MODEL_DIR) -> bool:
+    p = Path(model_dir)
+    return p.is_dir() and (p / 'config.json').is_file()
+
+
+def predict_roberta(texts, model_dir=ROBERTA_MODEL_DIR, threshold=ROBERTA_THRESHOLD, batch_size=32):
+    """Suy luận ngữ nghĩa bằng RoBERTa (facebook/roberta-hate-speech-dynabench-r4-target) chạy 100% offline.
+
+    Giữ nguyên quy tắc kiểm tra đầu vào (URL, rỗng, >2000 ký tự, tiếng Việt có dấu).
+    """
+    tokenizer, model, hate_idx, torch = _load_roberta_cached(str(Path(model_dir).resolve()))
+    raw_texts = [str(text) if text is not None else '' for text in texts]
+    cleaned = [normalize_text(text) for text in raw_texts]
+    statuses = []
+    eligible = []
+    for index, value in enumerate(cleaned):
+        raw_value = raw_texts[index].strip()
+        if URL_PATTERN.fullmatch(raw_value):
+            statuses.append('Đây là đường dẫn, không phải nội dung bình luận')
+        elif not value:
+            statuses.append('Văn bản rỗng')
+        elif len(value) > MAX_TEXT_CHARS:
+            statuses.append(f'Vượt quá {MAX_TEXT_CHARS:,} ký tự')
+        elif vietnamese_warning(value):
+            statuses.append('Văn bản có dấu tiếng Việt; mô hình được huấn luyện trên dữ liệu tiếng Anh, không trả nhãn.')
+        else:
+            statuses.append('ok')
+            eligible.append(index)
+
+    thr = float(threshold)
+    predictions = {}
+    scores = {}
+    with torch.no_grad():
+        for start in range(0, len(eligible), batch_size):
+            indices = eligible[start:start + batch_size]
+            # Đưa văn bản gốc đã strip (giữ nguyên cấu trúc ngữ pháp & dấu câu cho RoBERTa hiểu ngữ nghĩa ngầm)
+            batch_inputs = [raw_texts[i].strip() for i in indices]
+            enc = tokenizer(batch_inputs, padding=True, truncation=True, max_length=160, return_tensors='pt')
+            logits = model(**enc).logits
+            probs = torch.softmax(logits, dim=-1)[:, hate_idx].cpu().tolist()
+            for idx, prob in zip(indices, probs):
+                scores[idx] = float(prob)
+                predictions[idx] = int(prob >= thr)
+
+    results = []
+    for index, original in enumerate(texts):
+        if statuses[index] != 'ok':
+            results.append({
+                'text': original, 'predicted_label': None, 'label_name': None,
+                'task': 'binary', 'probability': None, 'decision_score': None,
+                'threshold': thr, 'decision_threshold': thr,
+                'score_type': 'predict_proba',
+                'model_backend': 'roberta-hate-speech-dynabench-r4-target',
+                'status': statuses[index],
+            })
+            continue
+        code = predictions[index]
+        prob = scores[index]
+        results.append({
+            'text': original,
+            'predicted_label': code,
+            'label_name': BINARY_NAMES[code],
+            'task': 'binary',
+            'probability': prob,
+            'decision_score': prob,
+            'threshold': thr,
+            'decision_threshold': thr,
+            'score_type': 'predict_proba',
+            'model_backend': 'roberta-hate-speech-dynabench-r4-target',
+            'status': 'ok',
+        })
+    return results
+
+
+def predict_active(model_path, texts, batch_size=32):
+    """Ưu tiên dùng RoBERTa ngữ nghĩa offline (hiểu cả explicit & implicit hate); fallback sang best_model.joblib."""
+    if is_roberta_available():
+        return predict_roberta(texts, model_dir=ROBERTA_MODEL_DIR, threshold=ROBERTA_THRESHOLD, batch_size=batch_size)
+    return predict(model_path, texts, batch_size=max(batch_size, 512))
 
 
 def main():

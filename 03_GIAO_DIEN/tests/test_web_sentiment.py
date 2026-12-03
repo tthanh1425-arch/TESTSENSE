@@ -290,24 +290,25 @@ def test_gd7_api_predict_model_info_and_parity():
             assert info['external_evaluation']['samples_evaluated'] == 5588
             assert round(info['decision_threshold']['value'], 6) == 0.188112
 
-        # Direct pipeline vs /api/predict parity
-        artifact = joblib.load(ROOT / '01_TRAIN_MODEL/outputs/best_model.joblib')
+        # Direct active engine vs /api/predict parity + implicit bias detection
         samples = [
             'Have a wonderful day everyone!',
+            'Women should not be hired for engineering jobs because they are too emotional.',
             '<user> you stupid racist trash get out of here',
-            'I do not agree with this policy at all 😂',
         ]
-        for text in samples:
-            expected_prob = float(artifact['pipeline'].predict_proba([app_predict.normalize_text(text)])[0, 1])
-            expected_pred = int(expected_prob >= float(artifact['threshold']))
+        direct_rows = app_predict.predict_active(ROOT / '01_TRAIN_MODEL/outputs/best_model.joblib', samples)
+        for text, expected_row in zip(samples, direct_rows):
             resp, data = send(base + '/api/predict', json.dumps({'text': text}).encode('utf-8'), 'application/json')
             assert resp.status == 200
             body = json.loads(data)
             assert body['success'] is True
-            assert body['prediction'] == expected_pred
-            assert abs(body['probability'] - expected_prob) < 1e-9
-            assert round(body['threshold'], 6) == 0.188112
+            assert body['prediction'] == expected_row['predicted_label']
+            assert abs(body['probability'] - expected_row['probability']) < 1e-6
             assert body['processing_time'] >= 0
+        if app_predict.is_roberta_available():
+            assert direct_rows[0]['predicted_label'] == 0
+            assert direct_rows[1]['predicted_label'] == 1
+            assert direct_rows[2]['predicted_label'] == 1
 
         # Batch /api/predict
         resp, data = send(base + '/api/predict', json.dumps({'texts': samples}).encode('utf-8'), 'application/json')

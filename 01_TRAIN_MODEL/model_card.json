@@ -629,5 +629,64 @@
       "weighted_f1": 0.8601
     },
     "artifact_sha256": "8ae6df43091ef98f9f793e504caf713dedc4db37524ceddf8bccae182a88d1e9"
+  },
+  "semantic_transformer_model": {
+    "model_id": "facebook/roberta-hate-speech-dynabench-r4-target",
+    "local_path": "01_TRAIN_MODEL/outputs/roberta_hate_speech",
+    "active_web_threshold": 0.5,
+    "avg_cpu_latency_ms": 28.3,
+    "hatexplain_validation_optimal_threshold": 0.983164,
+    "hatexplain_validation_metrics": {
+      "Accuracy": 0.7834,
+      "Precision": 0.4632,
+      "Recall": 0.726,
+      "F1": 0.5655,
+      "F2": 0.652,
+      "PR-AUC": 0.4959,
+      "ROC-AUC": 0.8137,
+      "Specificity": 0.7972,
+      "Balanced Accuracy": 0.7616,
+      "TN": 688,
+      "FP": 175,
+      "FN": 57,
+      "TP": 151
+    },
+    "hatexplain_test_metrics_at_val_threshold": {
+      "Accuracy": 0.7479,
+      "Precision": 0.4109,
+      "Recall": 0.6875,
+      "F1": 0.5144,
+      "F2": 0.6059,
+      "PR-AUC": 0.465,
+      "ROC-AUC": 0.7967,
+      "Specificity": 0.7625,
+      "Balanced Accuracy": 0.725,
+      "TN": 658,
+      "FP": 205,
+      "FN": 65,
+      "TP": 143
+    },
+    "hatexplain_test_metrics_at_05": {
+      "Accuracy": 0.5808,
+      "Precision": 0.3041,
+      "Recall": 0.899,
+      "F1": 0.4544,
+      "F2": 0.6462,
+      "PR-AUC": 0.465,
+      "ROC-AUC": 0.7967,
+      "Specificity": 0.5041,
+      "Balanced Accuracy": 0.7015,
+      "TN": 435,
+      "FP": 428,
+      "FN": 21,
+      "TP": 187
+    },
+    "implicit_bias_benchmark": {
+      "implicit_detected": 8,
+      "implicit_total": 9,
+      "normal_correct": 3,
+      "normal_total": 3
+    },
+    "role": "Active semantic inference engine for Local Web App (handles both explicit slurs and polite implicit discrimination); Logistic Regression L1 (best_model.joblib) remains locked for THU088 benchmark and linear token explanation."
   }
 }

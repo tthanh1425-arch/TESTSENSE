@@ -5,17 +5,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description"
-    content="TextSense — Hệ thống phân tích cảm xúc và nhận diện nội dung tiêu cực trên mạng xã hội.">
-  <title>TextSense — Hiểu sắc thái bình luận</title>
+    content="TextSense - Hệ thống phân tích cảm xúc và nhận diện nội dung tiêu cực trên mạng xã hội.">
+  <title>TextSense - Hiểu sắc thái bình luận</title>
   <link rel="icon" type="image/png" href="media/textsense-bird-logo.png" sizes="128x128">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700&family=Be+Vietnam+Pro:wght@400;700&display=swap"
     rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261202v2">
+  <link rel="stylesheet" href="style.css?v=20261203v10">
   <script src="csv_viewer.js?v=20261118v316" defer></script>
-  <script src="app.js?v=20261126v1400" defer></script>
+  <script src="app.js?v=20261203v10" defer></script>
 </head>
 
 <body>
@@ -31,7 +31,6 @@
         <a href="#trang-chu" data-nav="trang-chu" aria-current="location">Trang chủ</a>
         <a href="#phan-tich" data-nav="phan-tich">Phân tích văn bản</a>
         <a href="#hang-loat" data-nav="hang-loat">Phân tích tệp dữ liệu</a>
-        <a href="#thong-ke" data-nav="thong-ke">Thống kê</a>
         <a href="#thong-tin-mo-hinh" data-nav="thong-tin-mo-hinh">Mô hình</a>
       </nav>
       <div class="header-health">
@@ -135,6 +134,7 @@
                 </div>
                 <textarea id="comment" rows="5" placeholder="Dán nội dung bình luận tiếng Anh vào đây…"
                   aria-describedby="text-limit input-error" autocomplete="off"></textarea>
+                <p class="micro-text">Hỗ trợ tiếng Anh, tối đa 2.000 ký tự. Kết quả chỉ mang tính tham khảo hỗ trợ kiểm duyệt.</p>
                 <p id="text-limit" class="sr-only">Tối đa 2.000 ký tự cho mỗi bình luận.</p>
                 <p id="input-error" class="error" role="alert" hidden></p>
                 <div id="failure" class="failure" role="alert" hidden>
@@ -337,10 +337,15 @@
       <div class="section-heading">
         <div>
           <h2 id="batch-section-title">Phân tích tệp dữ liệu</h2>
-          <p class="section-subtitle">Tải tệp CSV / Excel (.xlsx), kiểm tra dữ liệu trước khi phân tích và báo cáo sai
-            theo từng dòng.</p>
+          <p class="section-subtitle">Tải tệp CSV / Excel (.xlsx), phân loại hàng loạt, xuất báo cáo và xem thống kê tổng hợp.</p>
+        </div>
+        <div class="sub-tabs" role="tablist" aria-label="Chức năng phân tích hàng loạt">
+          <button id="subtab-batch-run" type="button" role="tab" aria-selected="true" aria-controls="panel-batch-run">Phân tích tệp</button>
+          <button id="subtab-batch-stats" type="button" role="tab" aria-selected="false" aria-controls="thong-ke">Thống kê</button>
         </div>
       </div>
+
+      <div id="panel-batch-run" role="tabpanel" aria-labelledby="subtab-batch-run">
 
       <div class="batch-pipeline" aria-label="Quy trình phân tích tệp dữ liệu">
         <span class="pipe-step active" id="pipe-upload">Tải tệp</span>
@@ -366,6 +371,7 @@
             <input id="csv-file" type="file"
               accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
           </label>
+          <p class="micro-text">Hệ thống tự nhận diện cột văn bản, không sửa tệp gốc và hỗ trợ xuất CSV/Excel.</p>
 
           <div class="selected-file" id="selected-file" hidden>
             <div>
@@ -406,7 +412,7 @@
             <dl class="confirm-summary">
               <div>
                 <dt>Tệp dữ liệu</dt>
-                <dd id="confirm-filename">—</dd>
+                <dd id="confirm-filename">-</dd>
               </div>
               <div>
                 <dt>Trang tính</dt>
@@ -414,19 +420,19 @@
               </div>
               <div>
                 <dt>Cột phân tích</dt>
-                <dd id="confirm-column">—</dd>
+                <dd id="confirm-column">-</dd>
               </div>
               <div>
                 <dt>Tổng số dòng đầu vào</dt>
-                <dd id="confirm-total">—</dd>
+                <dd id="confirm-total">-</dd>
               </div>
               <div>
                 <dt>Số dòng hợp lệ</dt>
-                <dd id="confirm-valid">—</dd>
+                <dd id="confirm-valid">-</dd>
               </div>
               <div>
                 <dt>Số dòng trống / không hợp lệ</dt>
-                <dd id="confirm-empty">—</dd>
+                <dd id="confirm-empty">-</dd>
               </div>
             </dl>
             <button id="batch-submit" class="button primary full-btn" type="button" disabled>Phân tích toàn bộ tệp
@@ -458,13 +464,13 @@
         </div>
 
         <div class="kpi-strip">
-          <div class="kpi-box"><span>Tổng số dòng đầu vào</span><strong id="batch-kpi-total">—</strong></div>
-          <div class="kpi-box"><span>Số dòng hợp lệ</span><strong id="batch-kpi-valid">—</strong></div>
-          <div class="kpi-box"><span>Phân tích thành công</span><strong id="batch-kpi-success">—</strong></div>
-          <div class="kpi-box"><span>Bỏ qua / không hợp lệ</span><strong id="batch-kpi-invalid">—</strong></div>
-          <div class="kpi-box kpi-neg"><span>Có nội dung tiêu cực (1)</span><strong id="batch-kpi-neg">—</strong></div>
+          <div class="kpi-box"><span>Tổng số dòng đầu vào</span><strong id="batch-kpi-total">-</strong></div>
+          <div class="kpi-box"><span>Số dòng hợp lệ</span><strong id="batch-kpi-valid">-</strong></div>
+          <div class="kpi-box"><span>Phân tích thành công</span><strong id="batch-kpi-success">-</strong></div>
+          <div class="kpi-box"><span>Bỏ qua / không hợp lệ</span><strong id="batch-kpi-invalid">-</strong></div>
+          <div class="kpi-box kpi-neg"><span>Có nội dung tiêu cực (1)</span><strong id="batch-kpi-neg">-</strong></div>
           <div class="kpi-box kpi-nonneg"><span>Không phát hiện tiêu cực (0)</span><strong
-              id="batch-kpi-nonneg">—</strong></div>
+              id="batch-kpi-nonneg">-</strong></div>
         </div>
 
         <section id="batch-browse" class="batch-browse" aria-labelledby="batch-browse-title" hidden>
@@ -514,19 +520,11 @@
           </nav>
         </section>
       </section>
-    </section>
-
-    <!-- THỐNG KÊ -->
-    <section id="thong-ke" class="section-block shell" aria-labelledby="stats-section-title">
-      <div class="section-heading">
-        <div>
-          <h2 id="stats-section-title">Thống kê</h2>
-          <p class="section-subtitle">Tổng hợp dữ liệu thực tế từ tập dữ liệu hiện tại hoặc lịch sử lưu trên hệ thống.
-          </p>
-        </div>
       </div>
 
-      <div class="stats-top-layout">
+      <!-- Sub-tab Thống kê (nằm trong Phân tích tệp dữ liệu) -->
+      <div id="thong-ke" role="tabpanel" aria-labelledby="subtab-batch-stats" hidden>
+        <div class="stats-top-layout">
         <div class="surface stats-picker-panel">
           <div class="panel-head">
             <h3>Nguồn dữ liệu thống kê</h3>
@@ -557,12 +555,12 @@
         <div class="stats-group">
           <h3 class="stats-group-title">Tổng quan dữ liệu</h3>
           <div class="kpi-strip">
-            <div class="kpi-box"><span>Tổng số dòng</span><strong id="dash-total">—</strong></div>
-            <div class="kpi-box"><span>Số dòng hợp lệ</span><strong id="dash-valid">—</strong><small
-                id="dash-valid-rate">—</small></div>
-            <div class="kpi-box"><span>Số dòng không hợp lệ</span><strong id="dash-invalid">—</strong><small
-                id="dash-invalid-rate">—</small></div>
-            <div class="kpi-box"><span>Số dòng đã phân tích</span><strong id="dash-analyzed">—</strong></div>
+            <div class="kpi-box"><span>Tổng số dòng</span><strong id="dash-total">-</strong></div>
+            <div class="kpi-box"><span>Số dòng hợp lệ</span><strong id="dash-valid">-</strong><small
+                id="dash-valid-rate">-</small></div>
+            <div class="kpi-box"><span>Số dòng không hợp lệ</span><strong id="dash-invalid">-</strong><small
+                id="dash-invalid-rate">-</small></div>
+            <div class="kpi-box"><span>Số dòng đã phân tích</span><strong id="dash-analyzed">-</strong></div>
           </div>
         </div>
 
@@ -573,19 +571,19 @@
               <h4 class="card-title">Tỷ lệ hai nhãn</h4>
               <div class="distribution-layout">
                 <div id="batch-donut" class="batch-donut" role="img" aria-label="Biểu đồ tỷ lệ hai nhãn">
-                  <div class="donut-center"><strong id="donut-total">—</strong><span>hợp lệ</span></div>
+                  <div class="donut-center"><strong id="donut-total">-</strong><span>hợp lệ</span></div>
                 </div>
                 <div class="distribution-legend">
                   <div class="legend-item">
                     <span class="legend-dot negative"></span>
                     <div><strong>Có nội dung tiêu cực (1)</strong><small>Sắc thái tiêu cực</small></div>
-                    <b id="dash-negative-count">—</b>
+                    <b id="dash-negative-count">-</b>
                   </div>
                   <div class="legend-item">
                     <span class="legend-dot nonnegative"></span>
                     <div><strong>Không phát hiện nội dung tiêu cực (0)</strong><small>Tích cực hoặc trung tính</small>
                     </div>
-                    <b id="dash-nonnegative-count">—</b>
+                    <b id="dash-nonnegative-count">-</b>
                   </div>
                 </div>
               </div>
@@ -593,16 +591,16 @@
             <article class="surface">
               <h4 class="card-title">So sánh tỷ trọng</h4>
               <div class="ratio-row">
-                <div class="ratio-label"><span>Có nội dung tiêu cực</span><strong id="dash-negative-pct">—</strong>
+                <div class="ratio-label"><span>Có nội dung tiêu cực</span><strong id="dash-negative-pct">-</strong>
                 </div>
                 <div class="ratio-track"><span id="dash-negative-bar" class="ratio-fill negative"></span></div>
               </div>
               <div class="ratio-row">
                 <div class="ratio-label"><span>Không phát hiện nội dung tiêu cực</span><strong
-                    id="dash-nonnegative-pct">—</strong></div>
+                    id="dash-nonnegative-pct">-</strong></div>
                 <div class="ratio-track"><span id="dash-nonnegative-bar" class="ratio-fill nonnegative"></span></div>
               </div>
-              <p class="ratio-insight" id="dash-insight">—</p>
+              <p class="ratio-insight" id="dash-insight">-</p>
               <div id="dash-type-wrap" class="dash-type-wrap" hidden>
                 <h4 class="card-title">Phân loại loại nội dung (Nhãn 1)</h4>
                 <div id="dash-type-bars" class="insight-bars"></div>
@@ -617,9 +615,9 @@
             <article class="surface">
               <h4 class="card-title">Độ dài &amp; Trùng lặp</h4>
               <div class="text-stats">
-                <div><span>Độ dài trung bình</span><strong id="dash-avg-words">—</strong><small>từ</small></div>
-                <div><span>Trung vị độ dài</span><strong id="dash-median-words">—</strong><small>từ</small></div>
-                <div><span>Bình luận trùng lặp</span><strong id="dash-duplicates">—</strong><small>dòng lặp</small>
+                <div><span>Độ dài trung bình</span><strong id="dash-avg-words">-</strong><small>từ</small></div>
+                <div><span>Trung vị độ dài</span><strong id="dash-median-words">-</strong><small>từ</small></div>
+                <div><span>Bình luận trùng lặp</span><strong id="dash-duplicates">-</strong><small>dòng lặp</small>
                 </div>
               </div>
               <div id="dash-length-bars" class="insight-bars"></div>
@@ -715,6 +713,7 @@
             </div>
           </div>
         </div>
+      </div>
       </div>
     </section>
 

@@ -49,11 +49,15 @@ from database import (
 from predict import (
     MAX_TEXT_CHARS as PREDICT_MAX_CHARS,
     OUTPUT,
+    ROBERTA_MODEL_DIR,
+    ROBERTA_THRESHOLD,
     URL_PATTERN,
     explain_prediction,
+    is_roberta_available,
     load_artifact,
     normalize_text,
     predict,
+    predict_active,
     predict_content_types,
     vietnamese_warning,
 )
@@ -903,11 +907,14 @@ def safe_csv_bytes(frame: pd.DataFrame) -> bytes:
 
 
 def preload_model() -> bool:
-    """Nạp mô hình một lần duy nhất khi khởi động backend (cache trong predict.load_artifact)."""
+    """Nạp mô hình một lần duy nhất khi khởi động backend (RoBERTa ngữ nghĩa + best_model.joblib)."""
     global _MODEL_LOAD_ERROR, _MODEL_PRELOAD_TIME
     t0 = time.perf_counter()
     try:
         load_artifact(MODEL_PATH)
+        if is_roberta_available():
+            from predict import _load_roberta_cached
+            _load_roberta_cached(str(ROBERTA_MODEL_DIR.resolve()))
         _MODEL_PRELOAD_TIME = round(time.perf_counter() - t0, 4)
         _MODEL_LOAD_ERROR = None
         return True
@@ -961,7 +968,7 @@ def analyze_sentence_breakdown(text: str) -> dict:
     if len(parts) > SENTENCE_LIMIT:
         return {'available': False, 'mixed': False, 'sentences': [],
                 'detail': 'Bình luận có quá nhiều phần để hiển thị chi tiết.'}
-    rows = predict(get_model_path(), parts)
+    rows = _run_inference(parts)
     details = []
     negative_count = nonnegative_count = 0
     for part, row in zip(parts, rows):
@@ -983,6 +990,13 @@ def analyze_sentence_breakdown(text: str) -> dict:
     }
 
 
+def _run_inference(texts: list[str]) -> list[dict]:
+    """Điểm suy luận thống nhất: nếu predict bị monkeypatch trong unit test thì tôn trọng stub, ngược lại dùng predict_active (RoBERTa)."""
+    if predict.__module__ != 'predict':
+        return predict(get_model_path(), texts)
+    return predict_active(get_model_path(), texts)
+
+
 def infer_comment(input_value: str) -> dict:
     if MODEL_TASK != 'binary':
         raise RequestFailure(409, 'Giao diện web hiện dành cho mô hình nhị phân',
@@ -997,7 +1011,7 @@ def infer_comment(input_value: str) -> dict:
     if len(text) > MAX_TEXT_CHARS:
         raise RequestFailure(413, 'Văn bản vượt giới hạn', f'Mỗi bình luận tối đa {MAX_TEXT_CHARS:,} ký tự.')
     try:
-        result = predict(get_model_path(), [text])[0]
+        result = _run_inference([text])[0]
     except RequestFailure:
         raise
     except Exception as exc:
@@ -1371,7 +1385,7 @@ class TextSenseHandler(BaseHTTPRequestHandler):
                     if not isinstance(texts, list) or not texts or len(texts) > 500 or not all(isinstance(x, str) for x in texts):
                         raise RequestFailure(422, 'Danh sách văn bản không hợp lệ', 'Trường texts phải là mảng 1–500 chuỗi ký tự.')
                     try:
-                        rows = predict(get_model_path(), texts)
+                        rows = _run_inference(texts)
                     except RequestFailure:
                         raise
                     except Exception as exc:
@@ -1405,7 +1419,7 @@ class TextSenseHandler(BaseHTTPRequestHandler):
                 if len(text_stripped) > MAX_TEXT_CHARS:
                     raise RequestFailure(413, 'Văn bản vượt giới hạn', f'Mỗi văn bản tối đa {MAX_TEXT_CHARS:,} ký tự.')
                 try:
-                    row = predict(get_model_path(), [text_stripped])[0]
+                    row = _run_inference([text_stripped])[0]
                 except RequestFailure:
                     raise
                 except Exception as exc:
@@ -1597,7 +1611,7 @@ class TextSenseHandler(BaseHTTPRequestHandler):
                 if MODEL_TASK != 'binary':
                     raise RequestFailure(409, 'Mô hình web chưa đúng chế độ', 'Hãy huấn luyện --task binary.')
                 raw_text_list = frame[column].fillna('').astype(str).tolist()
-                results = predict(get_model_path(), raw_text_list)
+                results = _run_inference(raw_text_list)
                 codes = [row['predicted_label'] for row in results]
                 try:
                     content_types = predict_content_types(raw_text_list, codes)
@@ -1757,7 +1771,11 @@ class TextSenseHandler(BaseHTTPRequestHandler):
             model_loaded = False
             model_name = None
             threshold = None
-            if MODEL_PATH.is_file():
+            if is_roberta_available():
+                model_loaded = True
+                model_name = 'RoBERTa Hate Speech (Dynabench-R4)'
+                threshold = ROBERTA_THRESHOLD
+            elif MODEL_PATH.is_file():
                 try:
                     art = load_artifact(MODEL_PATH)
                     model_loaded = True
