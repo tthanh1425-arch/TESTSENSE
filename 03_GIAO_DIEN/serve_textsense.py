@@ -1201,6 +1201,25 @@ class TextSenseHandler(BaseHTTPRequestHandler):
                     pass
                 self._body_consumed = True
 
+    def _cors_headers(self) -> dict[str, str]:
+        origin = (self.headers.get('Origin') or '').strip().rstrip('/')
+        if not origin:
+            return {}
+        extra = {item.strip().rstrip('/') for item in os.environ.get('TEXTSENSE_ALLOWED_ORIGINS', '').split(',') if item.strip()}
+        if origin not in extra:
+            return {}
+        return {
+            'Access-Control-Allow-Origin': origin,
+            'Access-Control-Allow-Credentials': 'true',
+            'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+            'Access-Control-Allow-Headers': 'Content-Type',
+            'Access-Control-Expose-Headers': (
+                'X-Total-Rows, X-Valid-Rows, X-Nonnegative-Rows, X-Negative-Rows, '
+                'X-Invalid-Rows, X-History-Saved, X-Batch-Id, X-TextSense-Summary'
+            ),
+            'Vary': 'Origin',
+        }
+
     def _send(self, status: int, body: bytes, content_type: str, extra=None):
         self._drain_small_body()
         self.send_response(status)
@@ -1209,6 +1228,8 @@ class TextSenseHandler(BaseHTTPRequestHandler):
         self.send_header('Cache-Control', 'no-store')
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.send_header('Referrer-Policy', 'no-referrer')
+        for key, value in self._cors_headers().items():
+            self.send_header(key, value)
         if extra:
             for key, value in extra.items():
                 self.send_header(key, str(value))
@@ -1253,11 +1274,14 @@ class TextSenseHandler(BaseHTTPRequestHandler):
         return self.headers.get('X-Forwarded-Proto', '').strip().lower() == 'https'
 
     def _session_cookie_header(self, user_id: int | None) -> dict[str, str]:
-        secure_flag = '; Secure' if self._is_https_request() else ''
+        is_https = self._is_https_request()
+        is_cross_origin = bool(self._cors_headers())
+        samesite = 'None' if (is_https and is_cross_origin) else 'Lax'
+        secure_flag = '; Secure' if is_https else ''
         if user_id is None:
-            return {'Set-Cookie': f'{SESSION_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax{secure_flag}; Max-Age=0'}
+            return {'Set-Cookie': f'{SESSION_COOKIE_NAME}=; Path=/; HttpOnly; SameSite={samesite}{secure_flag}; Max-Age=0'}
         token = _sign_session(user_id)
-        return {'Set-Cookie': f'{SESSION_COOKIE_NAME}={token}; Path=/; HttpOnly; SameSite=Lax{secure_flag}; Max-Age={SESSION_TTL_SECONDS}'}
+        return {'Set-Cookie': f'{SESSION_COOKIE_NAME}={token}; Path=/; HttpOnly; SameSite={samesite}{secure_flag}; Max-Age={SESSION_TTL_SECONDS}'}
 
     def _check_csrf(self) -> bool:
         allowed = {
@@ -2051,6 +2075,13 @@ class TextSenseHandler(BaseHTTPRequestHandler):
         self.do_GET()
 
     def do_OPTIONS(self):
+        cors = self._cors_headers()
+        if cors:
+            self.send_response(204)
+            for key, value in cors.items():
+                self.send_header(key, value)
+            self.end_headers()
+            return
         self._send(405, b'Method not allowed', 'text/plain; charset=utf-8')
 
 

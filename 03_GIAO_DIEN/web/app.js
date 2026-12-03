@@ -1,5 +1,21 @@
 'use strict';
 
+// Cho phép nối GitHub Pages với backend Cloud (ví dụ Hugging Face Spaces) qua ?api=https://... hoặc localStorage
+const _apiQuery = new URLSearchParams(location.search).get('api');
+if (_apiQuery && /^https?:\/\/[A-Za-z0-9._:-]+$/i.test(_apiQuery.trim())) {
+  localStorage.setItem('textsense_api_base', _apiQuery.trim().replace(/\/+$/, ''));
+}
+const API_BASE = (localStorage.getItem('textsense_api_base') || '').replace(/\/+$/, '');
+if (API_BASE) {
+  const _origFetch = window.fetch.bind(window);
+  window.fetch = (input, init = {}) => {
+    if (typeof input === 'string' && input.startsWith('/api/')) {
+      return _origFetch(API_BASE + input, { credentials: 'include', ...init });
+    }
+    return _origFetch(input, init);
+  };
+}
+
 const byId = (id) => document.getElementById(id);
 const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const formatNumber = (n) => Number(n || 0).toLocaleString('vi-VN');
@@ -682,7 +698,7 @@ byId('back-batch').addEventListener('click', () => {
 });
 retryBtn.addEventListener('click', () => form.requestSubmit());
 
-const IS_STATIC_GITHUB_PAGES = location.hostname.endsWith('github.io');
+const IS_STATIC_GITHUB_PAGES = location.hostname.endsWith('github.io') && !API_BASE;
 let _browserModelPromise = null;
 
 function loadBrowserModel() {
