@@ -1048,8 +1048,13 @@ async function loadHistoryPredictions() {
       return;
     }
     if (!res.ok || !data.available) {
-      statusEl.textContent = data.error
-        ? `Chưa kết nối được SQL Server (${data.error})`
+      if (IS_STATIC_GITHUB_PAGES) {
+        statusEl.textContent = 'Đang mở bản tĩnh trên GitHub Pages (chưa nối backend Cloud/SQL Server). Hãy mở http://127.0.0.1:8502 tại máy hoặc nối backend Cloud để xem lịch sử SQL Server.';
+        return;
+      }
+      const errDetail = data.error || data.message || '';
+      statusEl.textContent = errDetail
+        ? `Chưa kết nối được SQL Server (${errDetail})`
         : 'Chưa kết nối được SQL Server để đọc lịch sử. Hãy đặt biến TEXTSENSE_SQLSERVER_CONNECTION_STRING trước khi chạy serve_textsense.py.';
       return;
     }
