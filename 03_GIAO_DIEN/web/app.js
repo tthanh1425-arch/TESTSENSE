@@ -126,14 +126,15 @@ async function refreshHealth() {
     const res = await fetch('/api/health');
     const data = await res.json();
     const sqlOk = Boolean(data.sql_server?.available);
+    const isCloudHost = Boolean(API_BASE) || !['127.0.0.1', 'localhost', ''].includes(location.hostname);
     if (data.model_present && sqlOk) {
       txt.textContent = 'Hệ thống sẵn sàng';
       pill.dataset.ok = 'true';
       pill.title = 'Mô hình và SQL Server đều sẵn sàng';
-    } else if (data.model_present && API_BASE && !data.sql_server?.configured) {
+    } else if (data.model_present && isCloudHost && !data.sql_server?.configured) {
       txt.textContent = 'AI Cloud sẵn sàng';
       pill.dataset.ok = 'true';
-      pill.title = 'Backend AI trên Railway đã sẵn sàng 24/7 (chưa cấu hình SQL Server lưu lịch sử).';
+      pill.title = 'Backend AI trên Railway đã sẵn sàng 24/7 (chạy chế độ không lưu SQL).';
     } else if (data.model_present) {
       txt.textContent = 'SQL chưa kết nối';
       pill.dataset.ok = 'false';
