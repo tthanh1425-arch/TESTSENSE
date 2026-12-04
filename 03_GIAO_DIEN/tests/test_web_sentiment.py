@@ -211,7 +211,7 @@ def test_notebook_and_app_normalize_and_threshold_parity():
     nb_path = ROOT / '01_TRAIN_MODEL/Master_Project.ipynb'
     assert nb_path.is_file()
     nb_text = nb_path.read_text(encoding='utf-8')
-    assert 'from predict import normalize_text' in nb_text
+    assert 'def normalize_text(' in nb_text and 'textsense_clean_v3_context' in nb_text
 
     sample_sentences = [
         "RT @user: I wasn't happy with this terrible update! https://example.com",

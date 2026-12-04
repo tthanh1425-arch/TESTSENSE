@@ -296,7 +296,7 @@
     }
   },
   "preprocessing": {
-    "source_of_truth": "03_GIAO_DIEN/predict.py::normalize_text",
+    "source_of_truth": "Master_Project.ipynb::normalize_text",
     "version": "textsense_clean_v3_context",
     "steps": [
       "Unicode NFKC normalization",
