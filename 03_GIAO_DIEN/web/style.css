@@ -55,7 +55,7 @@ body {
   margin: 0;
   color: var(--navy);
   background-color: var(--bg);
-  background-image: url("media/bg-frame.png");
+  background-image: url("media/textsense-landscape-background.svg");
   background-size: cover;
   background-position: center bottom;
   background-repeat: no-repeat;
