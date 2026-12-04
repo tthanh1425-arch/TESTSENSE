@@ -72,20 +72,6 @@
         </div>
 
         </div>
-
-        <section class="recent-preview" aria-label="Phân tích gần đây">
-          <div class="recent-heading"><h2>◷ Phân tích gần đây</h2><a href="#panel-history">Xem tất cả →</a></div>
-          <div class="recent-table-wrap">
-            <table class="recent-table">
-              <thead><tr><th>#</th><th>Nội dung</th><th>Kết quả</th><th>Loại nội dung</th><th>Độ tin cậy</th><th>Thời gian</th><th></th></tr></thead>
-              <tbody>
-                <tr><td>1</td><td>These people don’t belong here...</td><td><span class="result-chip danger-chip">● Có dấu hiệu phân biệt</span></td><td><span class="type-chip race-chip">Chủng tộc</span></td><td>0.86</td><td>Ví dụ minh họa</td><td>⋮</td></tr>
-                <tr><td>2</td><td>Women are not fit for leadership...</td><td><span class="result-chip warning-chip">△ Cần xem xét</span></td><td><span class="type-chip gender-chip">Giới tính</span></td><td>0.62</td><td>Ví dụ minh họa</td><td>⋮</td></tr>
-              </tbody>
-            </table>
-          </div>
-          <p class="recent-disclaimer">Dữ liệu minh họa giao diện, không phải lịch sử phân tích thực tế.</p>
-        </section>
       </div>
 
       <!-- Quy trình 3 bước & 2 nhãn -->
@@ -726,6 +712,18 @@
           </div>
         </div>
       </div>
+    </section>
+
+    <!-- PHÂN TÍCH GẦN ĐÂY (Chỉ hiển thị khi đã đăng nhập) -->
+    <section id="recent-preview-section" class="recent-preview section-block shell" aria-label="Phân tích gần đây" hidden>
+      <div class="recent-heading"><h2>◷ Phân tích gần đây</h2><a href="#panel-history">Xem tất cả →</a></div>
+      <div class="recent-table-wrap">
+        <table class="recent-table">
+          <thead><tr><th>#</th><th>Nội dung</th><th>Kết quả</th><th>Loại nội dung</th><th>Độ tin cậy</th><th>Thời gian</th><th></th></tr></thead>
+          <tbody id="recent-preview-body"></tbody>
+        </table>
+      </div>
+      <p class="recent-disclaimer">Hiển thị tối đa 5 phân tích gần nhất của tài khoản đang đăng nhập.</p>
     </section>
 
     <!-- MÔ HÌNH (Đọc trực tiếp từ 01_TRAIN_MODEL/model_card.json qua /api/model-info) -->

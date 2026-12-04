@@ -188,6 +188,66 @@ function renderAuthBar(user) {
     openBtn.hidden = false;
     userBox.hidden = true;
   }
+  loadRecentPreview();
+}
+
+async function loadRecentPreview() {
+  const sec = byId('recent-preview-section');
+  const tbody = byId('recent-preview-body');
+  if (!sec || !tbody) return;
+  if (!currentUser) {
+    tbody.replaceChildren();
+    sec.hidden = true;
+    return;
+  }
+  try {
+    const res = await fetch('/api/history/predictions?page=1&page_size=5');
+    const data = await res.json().catch(() => ({}));
+    tbody.replaceChildren();
+    const items = Array.isArray(data.items) ? data.items : [];
+    if (!res.ok || !data.available || items.length === 0) {
+      sec.hidden = true;
+      return;
+    }
+    items.forEach((row, idx) => {
+      const tr = document.createElement('tr');
+      tr.append(appendText('td', '', String(idx + 1)));
+      const masked = maskProfanity(row.input_text || '');
+      const snippet = masked.length > 90 ? masked.slice(0, 90) + '…' : masked;
+      tr.append(appendText('td', '', snippet));
+
+      const tdRes = document.createElement('td');
+      const isNeg = row.predicted_label === 1;
+      const chipCls = isNeg ? 'result-chip danger-chip' : row.predicted_label === 0 ? 'result-chip safe-chip' : 'result-chip';
+      tdRes.append(appendText('span', chipCls, row.label_name || row.status || 'Không xác định'));
+      tr.append(tdRes);
+
+      tr.append(appendText('td', '', row.content_type_label || row.analysis_type || '-'));
+      const prob = typeof row.probability === 'number' ? row.probability.toFixed(2) : (typeof row.confidence === 'number' ? row.confidence.toFixed(2) : '-');
+      tr.append(appendText('td', '', prob));
+      const timeStr = row.created_utc ? new Date(row.created_utc).toLocaleString('vi-VN') : '-';
+      tr.append(appendText('td', '', timeStr));
+
+      const tdAct = document.createElement('td');
+      const btn = appendText('button', 'text-button', 'Xem');
+      btn.type = 'button';
+      btn.addEventListener('click', () => openDetailDialog({
+        title: `Lịch sử phân tích #${row.prediction_id}`,
+        labelName: row.label_name || row.status,
+        labelCode: row.predicted_label,
+        timeText: timeStr,
+        sourceInfo: `${row.analysis_type || 'single'} · Phiên #${row.batch_id || '-'}`,
+        text: row.input_text
+      }));
+      tdAct.append(btn);
+      tr.append(tdAct);
+      tbody.append(tr);
+    });
+    sec.hidden = false;
+  } catch {
+    tbody.replaceChildren();
+    sec.hidden = true;
+  }
 }
 
 async function refreshAuth() {
