@@ -55,7 +55,7 @@ body {
   margin: 0;
   color: var(--navy);
   background-color: var(--bg);
-  background-image: url("media/textsense-landscape-background.svg");
+  background-image: url("media/bg-frame.png");
   background-size: cover;
   background-position: center bottom;
   background-repeat: no-repeat;
@@ -4060,7 +4060,7 @@ html {
 body {
   min-height: 100vh;
   background-color: #f8f8f4 !important;
-  background-image: url("media/textsense-landscape-background.svg") !important;
+  background-image: url("media/bg-frame.png") !important;
   background-position: center top !important;
   background-size: 100% auto !important;
   background-repeat: no-repeat !important;
@@ -4456,7 +4456,7 @@ html {
 
 body {
   background-color: #f8f8f4 !important;
-  background-image: url("media/textsense-landscape-background.svg") !important;
+  background-image: url("media/bg-frame.png") !important;
   background-position: center center !important;
   background-size: cover !important;
   background-repeat: no-repeat !important;
