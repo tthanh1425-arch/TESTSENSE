@@ -2052,8 +2052,8 @@ class TextSenseHandler(BaseHTTPRequestHandler):
             return
         relative = 'index.html' if parsed.path == '/' else unquote(parsed.path).lstrip('/')
         allowed = {
-            'index.html', 'style.css', 'app.js', 'csv_viewer.js', 'hero-preview.js',
-            'browser_model.json', 'model_weights.json', 'binh_luan_mau.csv',
+            'index.html', 'style.css', 'app.js', 'csv_viewer.js',
+            'browser_model.json', 'binh_luan_mau.csv',
         }
         if relative not in allowed and not re.fullmatch(r'media/[A-Za-z0-9_.-]+\.(?:webp|png|jpg|jpeg|svg)', relative):
             self._send(404, b'Not found', 'text/plain; charset=utf-8')

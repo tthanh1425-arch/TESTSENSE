@@ -1765,6 +1765,14 @@ byId('stats-reload').addEventListener('click', () => loadStatsFromServer(byId('s
 byId('stats-batch-select').addEventListener('change', () => loadStatsFromServer(byId('stats-batch-select').value));
 loadHistoryBatches();
 
+for (const link of document.querySelectorAll('a[href="#panel-history"]')) {
+  link.addEventListener('click', (e) => {
+    e.preventDefault();
+    if (typeof setSection2Tab === 'function') setSection2Tab('history');
+    byId('phan-tich')?.scrollIntoView({ behavior: prefersReducedMotion.matches ? 'auto' : 'smooth', block: 'start' });
+  });
+}
+
 window.addEventListener('beforeunload', () => {
   if (resultDownloadUrl) URL.revokeObjectURL(resultDownloadUrl);
 });
