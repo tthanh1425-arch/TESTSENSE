@@ -404,7 +404,7 @@ fetch('/api/model-info')
     }
   }
   const cmpBody = byId('mi-comparison-tbody');
-  const cmpRows = (data.model_comparison_validation || []).slice(0, 5);
+  const cmpRows = (data.model_comparison_validation || []).slice(0, 6);
   if (cmpBody && Array.isArray(cmpRows) && cmpRows.length) {
     cmpBody.replaceChildren();
     for (const row of cmpRows) {

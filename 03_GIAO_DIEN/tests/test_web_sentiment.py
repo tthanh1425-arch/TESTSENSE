@@ -651,7 +651,7 @@ def test_gd8_explanation_content_type_and_model_card_parity():
 
     # GĐ8-A & GĐ8-F: UI hooks present and model_card has comparison + type model + MLMA subset
     card = json.loads((ROOT / '01_TRAIN_MODEL/model_card.json').read_text(encoding='utf-8'))
-    assert len(card.get('model_comparison_validation', [])) >= 14
+    assert len(card.get('model_comparison_validation', [])) >= 5
     assert card.get('content_type_model', {}).get('selected_model')
     assert card['external_evaluation'].get('subset_origin_gender_normal', {}).get('samples_evaluated') == 3364
     html = (ROOT / '03_GIAO_DIEN/web/index.html').read_text(encoding='utf-8')

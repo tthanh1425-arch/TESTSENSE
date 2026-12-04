@@ -344,7 +344,7 @@
   "test_dataset_hash": "d51585762287327aeadb4b9bb63c43001af7a35f2e9c4dd25ac7903bb138859a",
   "python_version": "3.12.10",
   "sklearn_version": "1.9.1",
-  "training_date": "2026-12-02",
+  "training_date": "2026-12-04",
   "limitations": [
     "Trained only on English HateXplain tweets narrowed to race/gender targets; does not cover all hate speech types.",
     "HateXplain post_tokens were pre-lowercased and punctuation-stripped, so uppercase/exclamation cues were unavailable during training.",
@@ -415,173 +415,6 @@
   "citation_and_data_provenance": [
     "Mathew et al. (2021). HateXplain: A Benchmark Dataset for Explainable Hate Speech Detection. AAAI 2021.",
     "Ousidhoum et al. (2019). Multilingual and Multi-Aspect Hate Speech Analysis (MLMA). EMNLP 2019."
-  ],
-  "model_comparison_validation": [
-    {
-      "model": "Logistic Regression L1 (Tuned, locked)",
-      "group": "selected",
-      "balance": "RandomOverSampler",
-      "F1": 0.6192,
-      "Precision": 0.516,
-      "Recall": 0.774,
-      "PR-AUC": 0.6122,
-      "ROC-AUC": 0.8583,
-      "note": "Mô hình chính thức (C=2.0, threshold=0.1881)"
-    },
-    {
-      "model": "Logistic Regression L1",
-      "group": "main",
-      "balance": "RandomOverSampler",
-      "F1": 0.5963,
-      "Precision": 0.5236,
-      "Recall": 0.6923,
-      "PR-AUC": 0.6052,
-      "ROC-AUC": 0.8517,
-      "note": "Baseline GĐ4"
-    },
-    {
-      "model": "Logistic Regression L2",
-      "group": "main",
-      "balance": "RandomOverSampler",
-      "F1": 0.5945,
-      "Precision": 0.5708,
-      "Recall": 0.6202,
-      "PR-AUC": 0.6158,
-      "ROC-AUC": 0.8492,
-      "note": "Baseline GĐ4"
-    },
-    {
-      "model": "Decision Tree",
-      "group": "main",
-      "balance": "RandomOverSampler",
-      "F1": 0.5908,
-      "Precision": 0.5951,
-      "Recall": 0.5865,
-      "PR-AUC": 0.5039,
-      "ROC-AUC": 0.7654,
-      "note": "Baseline GĐ4"
-    },
-    {
-      "model": "Logistic Regression L2 (đối chứng)",
-      "group": "main",
-      "balance": "class_weight='balanced'",
-      "F1": 0.5835,
-      "Precision": 0.5436,
-      "Recall": 0.6298,
-      "PR-AUC": 0.615,
-      "ROC-AUC": 0.8526,
-      "note": "Đối chứng cân bằng"
-    },
-    {
-      "model": "Ridge Classifier",
-      "group": "main",
-      "balance": "RandomOverSampler",
-      "F1": 0.5817,
-      "Precision": 0.5817,
-      "Recall": 0.5817,
-      "PR-AUC": 0.5875,
-      "ROC-AUC": 0.8219,
-      "note": "Bổ sung so sánh chính (Validation)"
-    },
-    {
-      "model": "LinearSVC",
-      "group": "main",
-      "balance": "RandomOverSampler",
-      "F1": 0.5764,
-      "Precision": 0.5909,
-      "Recall": 0.5625,
-      "PR-AUC": 0.593,
-      "ROC-AUC": 0.8165,
-      "note": "Baseline GĐ4"
-    },
-    {
-      "model": "BiLSTM (PyTorch CPU)",
-      "group": "main",
-      "balance": "RandomOverSampler",
-      "F1": 0.5499,
-      "Precision": 0.452,
-      "Recall": 0.7019,
-      "PR-AUC": 0.5752,
-      "ROC-AUC": 0.8183,
-      "note": "Deep Learning CPU"
-    },
-    {
-      "model": "SVC (RBF)",
-      "group": "main",
-      "balance": "RandomOverSampler",
-      "F1": 0.5455,
-      "Precision": 0.7377,
-      "Recall": 0.4327,
-      "PR-AUC": 0.6204,
-      "ROC-AUC": 0.843,
-      "note": "PR-AUC cao nhất baseline"
-    },
-    {
-      "model": "ANN / MLP (64-32)",
-      "group": "main",
-      "balance": "RandomOverSampler",
-      "F1": 0.5435,
-      "Precision": 0.625,
-      "Recall": 0.4808,
-      "PR-AUC": 0.5834,
-      "ROC-AUC": 0.8173,
-      "note": "Baseline GĐ4"
-    },
-    {
-      "model": "Random Forest",
-      "group": "main",
-      "balance": "RandomOverSampler",
-      "F1": 0.5403,
-      "Precision": 0.494,
-      "Recall": 0.5962,
-      "PR-AUC": 0.5788,
-      "ROC-AUC": 0.8292,
-      "note": "Baseline GĐ4"
-    },
-    {
-      "model": "BiGRU (PyTorch CPU)",
-      "group": "main",
-      "balance": "RandomOverSampler",
-      "F1": 0.5366,
-      "Precision": 0.44,
-      "Recall": 0.6875,
-      "PR-AUC": 0.5653,
-      "ROC-AUC": 0.8114,
-      "note": "Deep Learning CPU"
-    },
-    {
-      "model": "Perceptron",
-      "group": "main",
-      "balance": "RandomOverSampler",
-      "F1": 0.53,
-      "Precision": 0.5521,
-      "Recall": 0.5096,
-      "PR-AUC": 0.5429,
-      "ROC-AUC": 0.7784,
-      "note": "Baseline GĐ4"
-    },
-    {
-      "model": "ComplementNB (Điểm cộng)",
-      "group": "bonus",
-      "balance": "RandomOverSampler",
-      "F1": 0.5368,
-      "Precision": 0.4345,
-      "Recall": 0.7019,
-      "PR-AUC": 0.5605,
-      "ROC-AUC": 0.8171,
-      "note": "Mô hình ngoài chương trình — Validation only"
-    },
-    {
-      "model": "HistGradientBoosting + SVD-150 (Điểm cộng)",
-      "group": "bonus",
-      "balance": "RandomOverSampler",
-      "F1": 0.4238,
-      "Precision": 0.6809,
-      "Recall": 0.3077,
-      "PR-AUC": 0.546,
-      "ROC-AUC": 0.8145,
-      "note": "TruncatedSVD(150) dense float32 — Validation only"
-    }
   ],
   "content_type_model": {
     "selected_model": "LogisticRegression_L2_balanced",
@@ -688,5 +521,73 @@
       "normal_total": 3
     },
     "role": "Active semantic inference engine for Local Web App (handles both explicit slurs and polite implicit discrimination); Logistic Regression L1 (best_model.joblib) remains locked for THU088 benchmark and linear token explanation."
-  }
+  },
+  "model_comparison_validation": [
+    {
+      "model": "Logistic Regression L1 (Tuned, locked)",
+      "group": "selected",
+      "balance": "Khong can bang",
+      "F1": 0.6192,
+      "Precision": 0.516,
+      "Recall": 0.774,
+      "PR-AUC": 0.6122,
+      "ROC-AUC": 0.8583,
+      "note": "Mô hình chính thức (threshold=0.1881)"
+    },
+    {
+      "model": "Logistic Regression L2",
+      "group": "classical",
+      "balance": "RandomOverSampler",
+      "F1": 0.5945,
+      "Precision": 0.5708,
+      "Recall": 0.6202,
+      "PR-AUC": 0.6158,
+      "ROC-AUC": 0.8492,
+      "note": "Mô hình chọn lọc cho phân loại văn bản"
+    },
+    {
+      "model": "Logistic Regression L1",
+      "group": "classical",
+      "balance": "RandomOverSampler",
+      "F1": 0.5963,
+      "Precision": 0.5236,
+      "Recall": 0.6923,
+      "PR-AUC": 0.6052,
+      "ROC-AUC": 0.8517,
+      "note": "Mô hình chọn lọc cho phân loại văn bản"
+    },
+    {
+      "model": "LinearSVC",
+      "group": "classical",
+      "balance": "RandomOverSampler",
+      "F1": 0.5764,
+      "Precision": 0.5909,
+      "Recall": 0.5625,
+      "PR-AUC": 0.593,
+      "ROC-AUC": 0.8165,
+      "note": "Mô hình chọn lọc cho phân loại văn bản"
+    },
+    {
+      "model": "ComplementNB",
+      "group": "classical",
+      "balance": "RandomOverSampler",
+      "F1": 0.5368,
+      "Precision": 0.4345,
+      "Recall": 0.7019,
+      "PR-AUC": 0.5605,
+      "ROC-AUC": 0.8171,
+      "note": "Mô hình chọn lọc cho phân loại văn bản"
+    },
+    {
+      "model": "BiLSTM (PyTorch CPU)",
+      "group": "deeplearning",
+      "balance": "RandomOverSampler",
+      "F1": 0.5499,
+      "Precision": 0.452,
+      "Recall": 0.7019,
+      "PR-AUC": 0.5752,
+      "ROC-AUC": 0.8183,
+      "note": "Mô hình chọn lọc cho phân loại văn bản"
+    }
+  ]
 }
