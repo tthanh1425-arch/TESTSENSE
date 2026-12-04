@@ -36,4 +36,4 @@ COPY 04_SQL_SERVER 04_SQL_SERVER
 
 EXPOSE 8502
 
-CMD ["python", "03_GIAO_DIEN/serve_textsense.py"]
+CMD ["sh", "-c", "if [ \"$TEXTSENSE_AUTO_INIT_DB\" = \"1\" ]; then python 04_SQL_SERVER/init_cloud_db.py || true; fi && exec python 03_GIAO_DIEN/serve_textsense.py"]
