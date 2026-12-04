@@ -404,17 +404,18 @@ fetch('/api/model-info')
     }
   }
   const cmpBody = byId('mi-comparison-tbody');
-  const cmpRows = data.model_comparison_validation || [];
+  const cmpRows = (data.model_comparison_validation || []).slice(0, 5);
   if (cmpBody && Array.isArray(cmpRows) && cmpRows.length) {
     cmpBody.replaceChildren();
     for (const row of cmpRows) {
       const tr = document.createElement('tr');
       tr.append(
         appendText('td', '', row.model || row.name || '-'),
-        appendText('td', '', row.Accuracy != null ? pct(row.Accuracy) : '-'),
         appendText('td', '', row.F1 != null ? pct(row.F1) : '-'),
-        appendText('td', '', row.Macro_F1 != null ? pct(row.Macro_F1) : (row['Macro-F1'] != null ? pct(row['Macro-F1']) : '-')),
-        appendText('td', '', row['PR-AUC'] != null ? pct(row['PR-AUC']) : '-')
+        appendText('td', '', row.Precision != null ? pct(row.Precision) : '-'),
+        appendText('td', '', row.Recall != null ? pct(row.Recall) : '-'),
+        appendText('td', '', row['PR-AUC'] != null ? pct(row['PR-AUC']) : '-'),
+        appendText('td', '', row['ROC-AUC'] != null ? pct(row['ROC-AUC']) : '-')
       );
       cmpBody.append(tr);
     }
