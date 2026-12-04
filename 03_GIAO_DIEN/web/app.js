@@ -1,11 +1,16 @@
 'use strict';
 
-// Cho phép nối GitHub Pages với backend Cloud (Railway / Render) qua ?api=https://... hoặc localStorage
+// Nối mặc định GitHub Pages với backend Cloud Railway 24/7 (có thể ghi đè qua ?api=https://...)
+const DEFAULT_CLOUD_API_BASE = location.hostname.endsWith('github.io')
+  ? 'https://textsense-api-production.up.railway.app'
+  : '';
 const _apiQuery = new URLSearchParams(location.search).get('api');
 if (_apiQuery && /^https?:\/\/[A-Za-z0-9._:-]+$/i.test(_apiQuery.trim())) {
   localStorage.setItem('textsense_api_base', _apiQuery.trim().replace(/\/+$/, ''));
+} else if (_apiQuery === 'reset') {
+  localStorage.removeItem('textsense_api_base');
 }
-const API_BASE = (localStorage.getItem('textsense_api_base') || '').replace(/\/+$/, '');
+const API_BASE = (localStorage.getItem('textsense_api_base') || DEFAULT_CLOUD_API_BASE).replace(/\/+$/, '');
 if (API_BASE) {
   const _origFetch = window.fetch.bind(window);
   window.fetch = (input, init = {}) => {
@@ -125,6 +130,10 @@ async function refreshHealth() {
       txt.textContent = 'Hệ thống sẵn sàng';
       pill.dataset.ok = 'true';
       pill.title = 'Mô hình và SQL Server đều sẵn sàng';
+    } else if (data.model_present && API_BASE && !data.sql_server?.configured) {
+      txt.textContent = 'AI Cloud sẵn sàng';
+      pill.dataset.ok = 'true';
+      pill.title = 'Backend AI trên Railway đã sẵn sàng 24/7 (chưa cấu hình SQL Server lưu lịch sử).';
     } else if (data.model_present) {
       txt.textContent = 'SQL chưa kết nối';
       pill.dataset.ok = 'false';
