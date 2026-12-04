@@ -48,8 +48,8 @@
 <!-- subtle decorative social / message bubbles -->
 <g opacity=".72">
  <rect x="58" y="224" width="126" height="111" rx="22" fill="#fff" stroke="#edf0ef" stroke-width="3"/>
- <path d="M95 274L119 246Q126 239 134 247L156 277Q162 286 153 293L129 311Q120 317 113 307Z" fill="#e98b83"/>
- <path d="M134 259L130 282M129 291L129 293" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+ <path d="M126 239Q133 239 137 247L157 284Q162 295 150 299H102Q90 299 96 287L116 247Q119 239 126 239Z" fill="#e98b83"/>
+ <path d="M126 258L126 281M126 290L126 292" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
  <rect x="196" y="154" width="91" height="91" rx="22" fill="#fff" stroke="#edf0ef" stroke-width="3" transform="rotate(12 241 199)"/>
  <rect x="216" y="174" width="51" height="51" rx="11" fill="#4c627e" transform="rotate(12 241 199)"/>
  <path d="M229 185L254 213M254 185L229 213" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
