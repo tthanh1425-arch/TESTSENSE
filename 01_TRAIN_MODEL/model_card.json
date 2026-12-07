@@ -344,7 +344,7 @@
   "test_dataset_hash": "d51585762287327aeadb4b9bb63c43001af7a35f2e9c4dd25ac7903bb138859a",
   "python_version": "3.12.10",
   "sklearn_version": "1.9.1",
-  "training_date": "2026-12-04",
+  "training_date": "2026-12-06",
   "limitations": [
     "Trained only on English HateXplain tweets narrowed to race/gender targets; does not cover all hate speech types.",
     "HateXplain post_tokens were pre-lowercased and punctuation-stripped, so uppercase/exclamation cues were unavailable during training.",
