@@ -1,9 +1,9 @@
 {
   "model_name": "Logistic Regression L1",
-  "model_version": "1.0.0-gd6-locked",
-  "task": "Binary classification of English tweets for race/gender hate or offensive content",
+  "model_version": "1.1.0-audit-locked",
+  "task": "Phân loại nhị phân tweet tiếng Anh có nội dung phân biệt chủng tộc hoặc giới tính (Race/Gender Discrimination)",
   "model_type": "scikit-learn Pipeline (TfidfVectorizer + LogisticRegression L1)",
-  "intended_use": "Local Web Application (TextSense) decision-support tool to flag potentially racist or sexist English tweets for human moderator review. Not intended for automated censorship or punishment.",
+  "intended_use": "Local Web Application (TextSense) decision-support tool using locked Logistic Regression L1 (best_model.joblib, threshold=0.188112) as primary engine to flag English tweets with race/gender discrimination for human moderator review. Not intended for automated censorship or punishment.",
   "out_of_scope_use": "Automated content removal/account banning without human review; non-English languages; legal/forensic determinations; hate speech categories outside race/gender scope (e.g., religion, disability, sexual orientation, political affiliation).",
   "training_dataset": "HateXplain (Twitter subset, non-Gab, binary race/gender scope, deduplicated)",
   "training_dataset_size": {
@@ -161,6 +161,64 @@
         "CI 95% Upper": 0.5494,
         "Undefined count": 0
       }
+    ],
+    "mlma_subset_origin_gender_normal": [
+      {
+        "Metric": "Precision",
+        "Point Estimate": 0.8555,
+        "CI 95% Lower": 0.8364,
+        "CI 95% Upper": 0.874,
+        "Undefined count": 0
+      },
+      {
+        "Metric": "Recall",
+        "Point Estimate": 0.3772,
+        "CI 95% Lower": 0.3577,
+        "CI 95% Upper": 0.3972,
+        "Undefined count": 0
+      },
+      {
+        "Metric": "F1",
+        "Point Estimate": 0.5236,
+        "CI 95% Lower": 0.5031,
+        "CI 95% Upper": 0.5442,
+        "Undefined count": 0
+      },
+      {
+        "Metric": "F2",
+        "Point Estimate": 0.4247,
+        "CI 95% Lower": 0.4043,
+        "CI 95% Upper": 0.4451,
+        "Undefined count": 0
+      },
+      {
+        "Metric": "PR-AUC",
+        "Point Estimate": 0.8388,
+        "CI 95% Lower": 0.8258,
+        "CI 95% Upper": 0.8518,
+        "Undefined count": 0
+      },
+      {
+        "Metric": "ROC-AUC",
+        "Point Estimate": 0.5797,
+        "CI 95% Lower": 0.5562,
+        "CI 95% Upper": 0.6032,
+        "Undefined count": 0
+      },
+      {
+        "Metric": "Specificity",
+        "Point Estimate": 0.7682,
+        "CI 95% Lower": 0.7342,
+        "CI 95% Upper": 0.8006,
+        "Undefined count": 0
+      },
+      {
+        "Metric": "Balanced Accuracy",
+        "Point Estimate": 0.5727,
+        "CI 95% Lower": 0.5532,
+        "CI 95% Upper": 0.5919,
+        "Undefined count": 0
+      }
     ]
   },
   "subgroup_evaluation": {
@@ -200,10 +258,12 @@
   },
   "external_evaluation": {
     "dataset": "MLMA English (en_dataset_with_stop_words.csv, Ousidhoum et al. 2019)",
-    "label_mapping": "Exact sentiment == \"normal\" -> 0; all other 47 hostility combinations -> 1",
-    "taxonomy_difference_note": "MLMA uses a broader hostility taxonomy (offensive, hateful, abusive, disrespectful, fearful) and includes disability, religion, origin, sexual_orientation, and other targets; positive rate is ~88.3% vs 19.43% in HateXplain, so metrics are not directly equivalent.",
+    "label_mapping": "Exact sentiment == \"normal\" -> 0; hostility combinations without \"normal\" -> 1. Ambiguous compound rows containing token \"normal\" when split by \"_\" (e.g. normal_offensive, mo_ho=True) are flagged and excluded from primary MLMA metrics.",
+    "taxonomy_difference_note": "MLMA uses a broader hostility taxonomy and includes disability, religion, origin, sexual_orientation, and other targets. High PR-AUC on MLMA largely reflects high positive base rate; ROC-AUC near 0.55–0.58 indicates domain shift and weak cross-domain discrimination.",
     "samples_raw": 5647,
     "samples_evaluated": 5588,
+    "samples_evaluated_without_ambiguous": 4894,
+    "ambiguous_rows_total": 694,
     "cross_dataset_overlap_removed": 6,
     "intra_dataset_duplicates_removed": 53,
     "metrics": {
@@ -220,6 +280,49 @@
       "FP": 150,
       "FN": 3478,
       "TP": 1463
+    },
+    "metrics_without_ambiguous": {
+      "Accuracy": 0.3609,
+      "Precision": 0.8943,
+      "Recall": 0.2988,
+      "F1": 0.4479,
+      "F2": 0.3447,
+      "PR-AUC": 0.8878,
+      "ROC-AUC": 0.5573,
+      "Specificity": 0.7682,
+      "Balanced Accuracy": 0.5335,
+      "TN": 497,
+      "FP": 150,
+      "FN": 2978,
+      "TP": 1269
+    },
+    "subset_origin_gender_normal": {
+      "scope": "target in (\"origin\", \"gender\") or sentiment == \"normal\", excluding mo_ho == True",
+      "ambiguous_rows_removed": 363,
+      "samples": 3001,
+      "positive": 2354,
+      "negative": 647,
+      "positive_base_rate": 0.7844,
+      "metrics": {
+        "Accuracy": 0.4615,
+        "Precision": 0.8555,
+        "Recall": 0.3772,
+        "F1": 0.5236,
+        "F2": 0.4247,
+        "PR-AUC": 0.8388,
+        "ROC-AUC": 0.5797,
+        "Specificity": 0.7682,
+        "Balanced Accuracy": 0.5727,
+        "TN": 497,
+        "FP": 150,
+        "FN": 1466,
+        "TP": 888
+      },
+      "roc_auc_ci95": [
+        0.5562,
+        0.6032
+      ],
+      "domain_shift_note": "PR-AUC (~0.839) exceeds positive base rate (~0.784) by only ~0.055; ROC-AUC (~0.580) near 0.5 reflects domain shift rather than strong cross-domain generalization."
     },
     "descriptive_by_target": [
       {
@@ -272,28 +375,7 @@
         "TP": 1276,
         "Recall": 0.2889
       }
-    ],
-    "subset_origin_gender_normal": {
-      "description": "MLMA English subset restricted to target in {origin, gender} plus sentiment == normal (reusing exact 5,588 deduplicated set)",
-      "samples_evaluated": 3364,
-      "n_positive": 2717,
-      "n_negative": 647,
-      "metrics": {
-        "Accuracy": 0.4462,
-        "Precision": 0.87,
-        "Recall": 0.3695,
-        "F1": 0.5187,
-        "F2": 0.4176,
-        "PR-AUC": 0.8553,
-        "ROC-AUC": 0.5739,
-        "Specificity": 0.7682,
-        "Balanced Accuracy": 0.5688,
-        "TN": 497,
-        "FP": 150,
-        "FN": 1713,
-        "TP": 1004
-      }
-    }
+    ]
   },
   "preprocessing": {
     "source_of_truth": "Master_Project.ipynb::normalize_text",
@@ -326,7 +408,8 @@
     "solver": "liblinear",
     "C": 2.0,
     "balance_method_selected_by_cv": "Khong can bang",
-    "random_state": 42
+    "random_state": 42,
+    "legacy_metadata_note": "Artifact best_model.joblib retains legacy metadata backup_model_name=\"SVC (RBF)\" from initial export; left unmodified to preserve SHA-256 integrity. SVC (RBF) was later evaluated separately on Validation in T10."
   },
   "decision_threshold": {
     "value": 0.18811216011696025,
@@ -336,24 +419,25 @@
     "probability_calibration_status": "Uncalibrated (raw logistic regression probabilities; calibration not formally tested)"
   },
   "class_mapping": {
-    "0": "Normal",
-    "1": "Hate/Offensive"
+    "0": "Không phân biệt (normal)",
+    "1": "Phân biệt chủng tộc/giới tính"
   },
   "artifact_path": "01_TRAIN_MODEL/outputs/best_model.joblib",
   "artifact_sha256": "fdfe4c2e33913b1e4eaed452755ada71624d49575bd60ba87c8f6c0aa2aa487f",
   "test_dataset_hash": "d51585762287327aeadb4b9bb63c43001af7a35f2e9c4dd25ac7903bb138859a",
   "python_version": "3.12.10",
   "sklearn_version": "1.9.1",
-  "training_date": "2026-12-06",
+  "training_date": "2026-12-09",
   "limitations": [
     "Trained only on English HateXplain tweets narrowed to race/gender targets; does not cover all hate speech types.",
+    "Nhãn 0 (Không phân biệt) không đồng nghĩa với nội dung hoàn toàn lịch sự hoặc không chứa từ thô tục: ước lượng khoảng 33% mẫu nhãn 0 có chứa từ miệt thị hoặc chửi thề dựa trên phương pháp so khớp từ khóa (ước lượng tự động bằng từ khóa, không phải kiểm tra thủ công).",
     "HateXplain post_tokens were pre-lowercased and punctuation-stripped, so uppercase/exclamation cues were unavailable during training.",
     "28 _nf_N MTurk HIT ID records lacked explicit platform metadata (retained per non-_gab filter rule).",
     "Decision threshold (0.1881) was tuned on Validation and may exhibit mild optimism relative to unseen distributions.",
     "Subgroup \"both\" has only 12 positive samples in Test, resulting in a wide bootstrap confidence interval.",
     "Probabilities have not been formally calibrated; output scores should be treated as relative risk indicators."
   ],
-  "ethical_considerations": "TextSense is strictly a human-in-the-loop moderation aid. Predictions are probabilistic references and must never be used to automatically censor, penalize, or ban users. False positives on reclaimed language, counter-speech, or social discussions may disproportionately affect minority discourse if used without human judgment.",
+  "ethical_considerations": "TextSense is strictly a human-in-the-loop moderation aid. Predictions are uncalibrated probabilistic references and must never be used to automatically censor, penalize, or ban users. False positives on reclaimed language, counter-speech, or social discussions may disproportionately affect minority discourse if used without human judgment.",
   "known_failure_modes": {
     "false_positive_total_test": 151,
     "false_positive_breakdown": [
@@ -411,6 +495,10 @@
         "ty_le_pct": 10.0
       }
     ]
+  },
+  "data_licenses": {
+    "HateXplain": "CC BY 4.0 / MIT (per release repository)",
+    "MLMA_English": "MIT"
   },
   "citation_and_data_provenance": [
     "Mathew et al. (2021). HateXplain: A Benchmark Dataset for Explainable Hate Speech Detection. AAAI 2021.",
@@ -520,74 +608,118 @@
       "normal_correct": 3,
       "normal_total": 3
     },
-    "role": "Active semantic inference engine for Local Web App (handles both explicit slurs and polite implicit discrimination); Logistic Regression L1 (best_model.joblib) remains locked for THU088 benchmark and linear token explanation."
+    "role": "Ý kiến tham khảo thứ hai (secondary reference opinion, không phải kết luận chính). Kết luận chính của ứng dụng Web luôn sử dụng mô hình khóa Logistic Regression L1 (best_model.joblib, ngưỡng 0.188112)."
   },
   "model_comparison_validation": [
     {
-      "model": "Logistic Regression L1 (Tuned, locked)",
-      "group": "selected",
-      "balance": "Khong can bang",
+      "Model": "Logistic Regression L1 (locked)",
+      "Score type": "predict_proba",
+      "Threshold (Val F1-opt)": 0.1881,
+      "PR-AUC": 0.6122,
+      "ROC-AUC": 0.8583,
       "F1": 0.6192,
       "Precision": 0.516,
       "Recall": 0.774,
-      "PR-AUC": 0.6122,
-      "ROC-AUC": 0.8583,
-      "note": "Mô hình chính thức (threshold=0.1881)"
+      "Ghi chu": "Mo hinh chinh thuc (best_model.joblib)"
     },
     {
-      "model": "Logistic Regression L2",
-      "group": "classical",
-      "balance": "RandomOverSampler",
-      "F1": 0.5945,
-      "Precision": 0.5708,
-      "Recall": 0.6202,
-      "PR-AUC": 0.6158,
-      "ROC-AUC": 0.8492,
-      "note": "Mô hình chọn lọc cho phân loại văn bản"
+      "Model": "SVC (RBF)",
+      "Score type": "decision_function",
+      "Threshold (Val F1-opt)": -0.8838,
+      "PR-AUC": 0.6163,
+      "ROC-AUC": 0.838,
+      "F1": 0.6073,
+      "Precision": 0.5783,
+      "Recall": 0.6394,
+      "Ghi chu": "T10 doi chung SVM phi tuyen (Val only)"
     },
     {
-      "model": "Logistic Regression L1",
-      "group": "classical",
-      "balance": "RandomOverSampler",
-      "F1": 0.5963,
-      "Precision": 0.5236,
-      "Recall": 0.6923,
-      "PR-AUC": 0.6052,
-      "ROC-AUC": 0.8517,
-      "note": "Mô hình chọn lọc cho phân loại văn bản"
+      "Model": "LinearSVC",
+      "Score type": "decision_function",
+      "Threshold (Val F1-opt)": -0.3755,
+      "PR-AUC": 0.6212,
+      "ROC-AUC": 0.8423,
+      "F1": 0.6047,
+      "Precision": 0.5856,
+      "Recall": 0.625,
+      "Ghi chu": "5-fold CV (Khong can bang)"
     },
     {
-      "model": "LinearSVC",
-      "group": "classical",
-      "balance": "RandomOverSampler",
-      "F1": 0.5764,
-      "Precision": 0.5909,
-      "Recall": 0.5625,
-      "PR-AUC": 0.593,
-      "ROC-AUC": 0.8165,
-      "note": "Mô hình chọn lọc cho phân loại văn bản"
+      "Model": "Logistic Regression L2",
+      "Score type": "predict_proba",
+      "Threshold (Val F1-opt)": 0.4773,
+      "PR-AUC": 0.6149,
+      "ROC-AUC": 0.8481,
+      "F1": 0.6026,
+      "Precision": 0.552,
+      "Recall": 0.6635,
+      "Ghi chu": "5-fold CV (class_weight='balanced')"
     },
     {
-      "model": "ComplementNB",
-      "group": "classical",
-      "balance": "RandomOverSampler",
-      "F1": 0.5368,
-      "Precision": 0.4345,
-      "Recall": 0.7019,
-      "PR-AUC": 0.5605,
-      "ROC-AUC": 0.8171,
-      "note": "Mô hình chọn lọc cho phân loại văn bản"
+      "Model": "Random Forest",
+      "Score type": "predict_proba",
+      "Threshold (Val F1-opt)": 0.2835,
+      "PR-AUC": 0.6139,
+      "ROC-AUC": 0.8467,
+      "F1": 0.5973,
+      "Precision": 0.5641,
+      "Recall": 0.6346,
+      "Ghi chu": "Doi chung mo hinh cay (5-fold CV, Val only)"
     },
     {
-      "model": "BiLSTM (PyTorch CPU)",
-      "group": "deeplearning",
-      "balance": "RandomOverSampler",
-      "F1": 0.5499,
-      "Precision": 0.452,
-      "Recall": 0.7019,
+      "Model": "Baseline tu khoa Q3b (K=25)",
+      "Score type": "keyword_match_count",
+      "Threshold (Val F1-opt)": 1.0,
+      "PR-AUC": 0.4312,
+      "ROC-AUC": 0.7783,
+      "F1": 0.5875,
+      "Precision": 0.4935,
+      "Recall": 0.726,
+      "Ghi chu": "T8 doi chung tu khoa (K chon tren Val)"
+    },
+    {
+      "Model": "ComplementNB",
+      "Score type": "predict_proba",
+      "Threshold (Val F1-opt)": 0.492,
+      "PR-AUC": 0.5858,
+      "ROC-AUC": 0.8371,
+      "F1": 0.5676,
+      "Precision": 0.4375,
+      "Recall": 0.8077,
+      "Ghi chu": "5-fold CV (RandomOverSampler)"
+    },
+    {
+      "Model": "RoBERTa (Dynabench-R4)",
+      "Score type": "softmax_prob",
+      "Threshold (Val F1-opt)": 0.9832,
+      "PR-AUC": 0.4959,
+      "ROC-AUC": 0.8137,
+      "F1": 0.5655,
+      "Precision": 0.4632,
+      "Recall": 0.726,
+      "Ghi chu": "Transformer ben ngoai (y kien tham khao thu hai)"
+    },
+    {
+      "Model": "BiLSTM (PyTorch CPU)",
+      "Score type": "sigmoid_prob",
+      "Threshold (Val F1-opt)": 0.5136,
       "PR-AUC": 0.5752,
       "ROC-AUC": 0.8183,
-      "note": "Mô hình chọn lọc cho phân loại văn bản"
+      "F1": 0.5573,
+      "Precision": 0.462,
+      "Recall": 0.7019,
+      "Ghi chu": "Hoc sau tuan tu (PyTorch CPU, Val F1-opt)"
+    },
+    {
+      "Model": "Decision Tree",
+      "Score type": "predict_proba",
+      "Threshold (Val F1-opt)": 0.3333,
+      "PR-AUC": 0.5058,
+      "ROC-AUC": 0.7862,
+      "F1": 0.5459,
+      "Precision": 0.5,
+      "Recall": 0.601,
+      "Ghi chu": "Doi chung mo hinh cay (5-fold CV, Val only)"
     }
   ]
 }

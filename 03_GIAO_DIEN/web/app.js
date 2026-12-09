@@ -29,48 +29,23 @@ const formatBytes = (n) => n >= 1048576
   ? (n / 1048576).toLocaleString('vi-VN', { maximumFractionDigits: 2 }) + ' MB'
   : (n / 1024).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' KB';
 
-// Profanity masking (mặc định BẬT, đồng bộ giữa trang chủ #hero-sensitive và kết quả #profanity-mask-toggle)
-let profanityMaskEnabled = true;
-const PROFANITY_RE = /\b(fuck(?:ing|ed|er|ers|s)?|shit(?:ty|s)?|bitch(?:es|ing)?|asshole(?:s)?|bastard(?:s)?|cunt(?:s)?|dick(?:s)?|whore(?:s)?|slut(?:s)?|nigg(?:er|ers|a|as)|faggot(?:s)?|fag(?:s)?|retard(?:ed|s)?|kike(?:s)?|spic(?:s)?|chink(?:s)?|wetback(?:s)?|tranny|dyke(?:s)?|stfu|wtf|bullshit|dumbass)\b/gi;
-
+// Che từ nhạy cảm theo quy tắc che_tu_nhay_cam (chữ cái đầu + dấu *)
+const SENSITIVE_TERMS_RE = /\b(niggers?|niggas?|bitch(?:es)?|fuck(?:ing|ed|ers?|s)?|shit(?:ty|hole)?|whores?|sluts?|cunts?|faggots?|fags?|retards?|retarded|dicks?|puss(?:y|ies)|assholes?|ass|hoes?|kikes?|spics?|chinks?|coons?|wetback|beaner|muzzies?|raghead|towelhead|dykes?|trann(?:y|ies)|bastard|cock|twat|skank|dumbass|motherfuck(?:er|ing)|bullshit|negro(?:es)?|crackers?|whitey|redneck|hillbilly|paki|gook|zipperhead|kys)\b/gi;
 function maskProfanity(text) {
-  const s = String(text ?? '');
-  if (!profanityMaskEnabled) return s;
-  return s.replace(PROFANITY_RE, (m) => m[0] + '*'.repeat(Math.max(2, m.length - 1)));
+  return String(text ?? '').replace(SENSITIVE_TERMS_RE, (m) => m[0] + '*'.repeat(Math.max(m.length - 1, 1)));
 }
 
-function syncProfanityControls() {
-  const heroCb = byId('hero-sensitive');
-  const toggleBtn = byId('profanity-mask-toggle');
-  if (heroCb) heroCb.checked = profanityMaskEnabled;
-  if (toggleBtn) {
-    toggleBtn.setAttribute('aria-pressed', String(profanityMaskEnabled));
-    toggleBtn.textContent = profanityMaskEnabled ? 'Che từ nhạy cảm: Bật' : 'Che từ nhạy cảm: Tắt';
-  }
-  if (typeof lastResult !== 'undefined' && lastResult) {
-    const q = byId('result-quote');
-    if (q) q.textContent = maskProfanity(lastResult.text);
-  }
-}
-
-byId('hero-sensitive')?.addEventListener('change', (e) => {
-  profanityMaskEnabled = Boolean(e.target.checked);
-  syncProfanityControls();
-});
-byId('profanity-mask-toggle')?.addEventListener('click', () => {
-  profanityMaskEnabled = !profanityMaskEnabled;
-  syncProfanityControls();
-});
+function syncProfanityControls() {}
 
 const outcomes = {
   nonnegative: {
-    title: 'Chưa phát hiện: Chưa phát hiện dấu hiệu phản cảm theo ngưỡng',
-    detail: 'Xác suất dự đoán thấp hơn ngưỡng quyết định hiện tại. Kết quả chỉ mang tính tham khảo hỗ trợ người kiểm duyệt.',
+    title: 'Không phân biệt (normal): Chưa phát hiện dấu hiệu phân biệt chủng tộc/giới tính theo ngưỡng',
+    detail: 'Xác suất dự đoán từ mô hình chính Logistic Regression L1 thấp hơn ngưỡng 0,1881. Lưu ý: nhãn 0 vẫn có thể chứa từ thô tục thông thường không nhắm chủng tộc/giới tính.',
     alt: 'Chim xanh xòe cánh.'
   },
   negative: {
-    title: 'Cần xem xét: Có dấu hiệu phản cảm',
-    detail: 'Xác suất dự đoán đạt hoặc vượt ngưỡng quyết định. Đề nghị người kiểm duyệt xem xét ngữ cảnh thực tế trước khi quyết định.',
+    title: 'Phân biệt chủng tộc/giới tính: Cần xem xét',
+    detail: 'Xác suất dự đoán từ mô hình chính Logistic Regression L1 đạt hoặc vượt ngưỡng 0,1881. Đề nghị người kiểm duyệt xem xét ngữ cảnh thực tế trước khi quyết định.',
     alt: 'Chim xanh cau mày.'
   }
 };
@@ -87,8 +62,8 @@ const descriptions = {
   ready: 'Sẵn sàng phân tích tweet',
   work: 'Đang phân tích…',
   sad: 'Không thể xử lý yêu cầu',
-  nonnegative: 'Chưa phát hiện dấu hiệu phản cảm theo ngưỡng',
-  negative: 'Cần xem xét: Có dấu hiệu phản cảm'
+  nonnegative: 'Không phân biệt (normal)',
+  negative: 'Phân biệt chủng tộc/giới tính: Cần xem xét'
 };
 
 function appendText(tag, className, content) {
@@ -591,6 +566,19 @@ function showClassification(payload, origin = 'single', rowNumber = 0) {
     }
   }
   byId('result-detail').textContent = payload.confidence_explanation || classification.detail;
+  const secEl = byId('result-secondary-opinion');
+  if (secEl) {
+    const sec = payload.secondary_opinion;
+    if (sec && sec.status === 'ok' && typeof sec.probability === 'number') {
+      const secLabel = sec.label_name || (sec.predicted_label === 1 ? 'Phân biệt chủng tộc/giới tính' : 'Không phân biệt (normal)');
+      const secThr = typeof sec.threshold === 'number' ? sec.threshold.toFixed(2) : '0.50';
+      secEl.textContent = `Ý kiến tham khảo (RoBERTa — không phải kết luận chính): ${secLabel} (p = ${sec.probability.toFixed(4)}, ngưỡng ${secThr})`;
+      secEl.hidden = false;
+    } else {
+      secEl.textContent = '';
+      secEl.hidden = true;
+    }
+  }
   const ts = payload.analyzed_at ? new Date(payload.analyzed_at) : new Date();
   byId('result-timestamp').textContent = ts.toLocaleString('vi-VN');
   renderSentenceBreakdown(payload.sentence_analysis);

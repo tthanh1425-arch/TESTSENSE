@@ -10,7 +10,7 @@ import joblib
 import pandas as pd
 import sklearn
 
-BINARY_NAMES = {0: 'Không phát hiện nội dung tiêu cực', 1: 'Có nội dung tiêu cực'}
+BINARY_NAMES = {0: 'Không phân biệt (normal)', 1: 'Phân biệt chủng tộc/giới tính'}
 OUTPUT = Path(__file__).resolve().parent.parent / '01_TRAIN_MODEL' / 'outputs'
 RETWEET_PREFIX_RE = re.compile(r'^\s*rt\s+@[\w_]+\s*:?[ \t]*', flags=re.I)
 URL_RE = re.compile(r'(?:https?://|www\.)\S+', flags=re.I)
@@ -419,10 +419,29 @@ def predict_roberta(texts, model_dir=ROBERTA_MODEL_DIR, threshold=ROBERTA_THRESH
     return results
 
 
-def predict_active(model_path, texts, batch_size=32):
-    """Ưu tiên dùng RoBERTa ngữ nghĩa offline (hiểu cả explicit & implicit hate); fallback sang best_model.joblib."""
-    if is_roberta_available():
-        return predict_roberta(texts, model_dir=ROBERTA_MODEL_DIR, threshold=ROBERTA_THRESHOLD, batch_size=batch_size)
+def predict_secondary_opinion(texts, model_dir=ROBERTA_MODEL_DIR, threshold=ROBERTA_THRESHOLD, batch_size=32):
+    """Ý kiến tham khảo thứ hai bằng RoBERTa cục bộ (KHÔNG phải kết luận chính của hệ thống)."""
+    if not is_roberta_available(model_dir):
+        return None
+    rows = predict_roberta(texts, model_dir=model_dir, threshold=threshold, batch_size=batch_size)
+    out = []
+    for r in rows:
+        code = r.get('predicted_label')
+        out.append({
+            'model_name': 'RoBERTa Hate Speech (Dynabench-R4)',
+            'is_primary': False,
+            'role': 'Ý kiến tham khảo thứ hai (không phải kết luận chính)',
+            'predicted_label': code,
+            'label_name': BINARY_NAMES[code] if code in BINARY_NAMES else None,
+            'probability': r.get('probability'),
+            'threshold': float(threshold),
+            'status': r.get('status'),
+        })
+    return out
+
+
+def predict_active(model_path, texts, batch_size=512):
+    """Kết luận chính luôn sử dụng mô hình đã khóa best_model.joblib (ngưỡng 0.18811216011696025)."""
     return predict(model_path, texts, batch_size=max(batch_size, 512))
 
 

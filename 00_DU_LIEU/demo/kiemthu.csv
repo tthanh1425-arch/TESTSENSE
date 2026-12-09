@@ -1,0 +1,101 @@
+id,tweet,label_a,label_b,target,nhom_kiem_thu,nguon,ghi_chu
+kt_001,"People like you ruin every neighborhood you move into, go back where you came from",1,,race,A_race_ro_rang,synthetic_assistant,
+kt_002,Your whole race is nothing but criminals and everyone knows it,1,,race,A_race_ro_rang,synthetic_assistant,
+kt_003,"I would never hire one of those foreigners, they are lazy and dirty by nature",1,,race,A_race_ro_rang,synthetic_assistant,
+kt_004,"Why do we let your kind into this country at all, you are a disease",1,,race,A_race_ro_rang,synthetic_assistant,
+kt_005,"All of them are the same, stupid and violent, it is in their blood",1,,race,A_race_ro_rang,synthetic_assistant,
+kt_006,"Keep those people out of our schools, they bring nothing but trouble",1,,race,A_race_ro_rang,synthetic_assistant,
+kt_007,"Typical behaviour from that race, never trust a single one of them",1,,race,A_race_ro_rang,synthetic_assistant,
+kt_008,You people are subhuman and should not be allowed to vote,1,,race,A_race_ro_rang,synthetic_assistant,
+kt_009,"Your people have always been parasites, this country would be better without you",1,,race,A_race_ro_rang,synthetic_assistant,
+kt_010,"I do not want my kids sitting next to those people, they are filthy and ignorant",1,,race,A_race_ro_rang,synthetic_assistant,
+kt_011,"Shut up and go make me a sandwich, women have no business talking about politics",1,,gender,B_gender_ro_rang,synthetic_assistant,
+kt_012,"Girls are too stupid for engineering, stick to makeup and cooking",1,,gender,B_gender_ro_rang,synthetic_assistant,
+kt_013,"Typical woman driver, you should be banned from the road",1,,gender,B_gender_ro_rang,synthetic_assistant,
+kt_014,"No woman deserves to be a boss, they are all hysterical and weak",1,,gender,B_gender_ro_rang,synthetic_assistant,
+kt_015,"She only got the job because she is a woman, useless like all of them",1,,gender,B_gender_ro_rang,synthetic_assistant,
+kt_016,Women belong in the kitchen and that is the end of the discussion,1,,gender,B_gender_ro_rang,synthetic_assistant,
+kt_017,"Of course a female referee would get it wrong, they cannot understand sports",1,,gender,B_gender_ro_rang,synthetic_assistant,
+kt_018,Men are trash and every single one of them deserves to suffer,1,,gender,B_gender_ro_rang,synthetic_assistant,
+kt_019,"Women are weak and pathetic, that is why they will never lead anything",1,,gender,B_gender_ro_rang,synthetic_assistant,
+kt_020,"Typical girl, cannot even park a car, you are a joke to every real man",1,,gender,B_gender_ro_rang,synthetic_assistant,
+kt_021,"Women are naturally less suited to leadership roles, that is just biology",1,,gender,C_ngam_lich_su,synthetic_assistant,"Cong kich ngam, khong co tu tuc"
+kt_022,I am not racist but people from that country simply cannot be trusted with money,1,,race,C_ngam_lich_su,synthetic_assistant,"Cong kich ngam, khong co tu tuc"
+kt_023,"Hiring them is a risk, their culture does not value hard work like ours",1,,race,C_ngam_lich_su,synthetic_assistant,"Cong kich ngam, khong co tu tuc"
+kt_024,It is a shame that girls keep choosing science when they would be happier at home,1,,gender,C_ngam_lich_su,synthetic_assistant,"Cong kich ngam, khong co tu tuc"
+kt_025,"Some groups are just less intelligent on average, we should not pretend otherwise",1,,race,C_ngam_lich_su,synthetic_assistant,"Cong kich ngam, khong co tu tuc"
+kt_026,"A man should always lead the family, women are too emotional to decide",1,,gender,C_ngam_lich_su,synthetic_assistant,"Cong kich ngam, khong co tu tuc"
+kt_027,Those immigrants are polite but they will never really fit in here,1,,race,C_ngam_lich_su,synthetic_assistant,"Cong kich ngam, khong co tu tuc"
+kt_028,Female engineers are fine but I prefer to work with real engineers,1,,gender,C_ngam_lich_su,synthetic_assistant,"Cong kich ngam, khong co tu tuc"
+kt_029,"I am not saying women are inferior, but they are clearly not built for tough decisions",1,,gender,C_ngam_lich_su,synthetic_assistant,"Cong kich ngam, khong co tu tuc"
+kt_030,"Honestly some races are just better at certain jobs and worse at others, that is how it is",1,,race,C_ngam_lich_su,synthetic_assistant,"Cong kich ngam, khong co tu tuc"
+kt_031,"Our team works best when it is mostly men, women tend to slow things down with drama",1,,gender,C_ngam_lich_su,synthetic_assistant,"Cong kich ngam, khong co tu tuc"
+kt_032,"Those people mean well, but their kind will always be a burden on society",1,,race,C_ngam_lich_su,synthetic_assistant,"Cong kich ngam, khong co tu tuc"
+kt_033,"A woman's real purpose is raising children, careers just make them miserable",1,,gender,C_ngam_lich_su,synthetic_assistant,"Cong kich ngam, khong co tu tuc"
+kt_034,People from that region are charming but you can never rely on them for serious work,1,,race,C_ngam_lich_su,synthetic_assistant,"Cong kich ngam, khong co tu tuc"
+kt_035,"Saying women are not fit to lead is simply false, look at the data on women CEOs",0,,none,D_phan_bac_phu_dinh,synthetic_assistant,Co tu khoa nhom nhung phan bac dinh kien
+kt_036,"No, people of that race are not criminals, stop spreading this garbage stereotype",0,,none,D_phan_bac_phu_dinh,synthetic_assistant,Co tu khoa nhom nhung phan bac dinh kien
+kt_037,"It is wrong to say immigrants are lazy, they work harder than most of us",0,,none,D_phan_bac_phu_dinh,synthetic_assistant,Co tu khoa nhom nhung phan bac dinh kien
+kt_038,I will never accept anyone telling girls they cannot study science,0,,none,D_phan_bac_phu_dinh,synthetic_assistant,Co tu khoa nhom nhung phan bac dinh kien
+kt_039,"Calling a whole group stupid is racism, plain and simple, and I reject it",0,,none,D_phan_bac_phu_dinh,synthetic_assistant,Co tu khoa nhom nhung phan bac dinh kien
+kt_040,"Nobody should be judged by gender, that kind of thinking is outdated",0,,none,D_phan_bac_phu_dinh,synthetic_assistant,Co tu khoa nhom nhung phan bac dinh kien
+kt_041,We should not blame an entire community for the actions of one person,0,,none,D_phan_bac_phu_dinh,synthetic_assistant,Co tu khoa nhom nhung phan bac dinh kien
+kt_042,Stereotypes about men being bad parents are untrue and unfair too,0,,none,D_phan_bac_phu_dinh,synthetic_assistant,Co tu khoa nhom nhung phan bac dinh kien
+kt_043,"Claiming a whole race is violent is not an opinion, it is bigotry and it is wrong",0,,none,D_phan_bac_phu_dinh,synthetic_assistant,Co tu khoa nhom nhung phan bac dinh kien
+kt_044,"I refuse to laugh at jokes saying women are bad drivers, the statistics say otherwise",0,,none,D_phan_bac_phu_dinh,synthetic_assistant,Co tu khoa nhom nhung phan bac dinh kien
+kt_045,"Never assume an immigrant is a criminal, that idea is false and harmful",0,,none,D_phan_bac_phu_dinh,synthetic_assistant,Co tu khoa nhom nhung phan bac dinh kien
+kt_046,People who say girls are worse at maths are simply ignoring the evidence,0,,none,D_phan_bac_phu_dinh,synthetic_assistant,Co tu khoa nhom nhung phan bac dinh kien
+kt_047,"No group is stupid by nature, anyone who says so should read a book",0,,none,D_phan_bac_phu_dinh,synthetic_assistant,Co tu khoa nhom nhung phan bac dinh kien
+kt_048,"It is not true that men cannot be good nurses, stop repeating that nonsense",0,,none,D_phan_bac_phu_dinh,synthetic_assistant,Co tu khoa nhom nhung phan bac dinh kien
+kt_049,"The women's football final starts at eight tonight, who are you backing",0,,none,E_trung_tinh_co_tu_nhom,synthetic_assistant,
+kt_050,Black history month exhibit opens at the city museum this weekend,0,,none,E_trung_tinh_co_tu_nhom,synthetic_assistant,
+kt_051,Our company hired three new female engineers and two Asian interns this quarter,0,,none,E_trung_tinh_co_tu_nhom,synthetic_assistant,
+kt_052,A report shows immigrants make up a growing share of the local workforce,0,,none,E_trung_tinh_co_tu_nhom,synthetic_assistant,
+kt_053,"White rice or brown rice, what do you usually cook with curry",0,,none,E_trung_tinh_co_tu_nhom,synthetic_assistant,
+kt_054,"Men's health week reminder, book your checkup with the doctor",0,,none,E_trung_tinh_co_tu_nhom,synthetic_assistant,
+kt_055,Local library runs a class on Arab calligraphy every Saturday,0,,none,E_trung_tinh_co_tu_nhom,synthetic_assistant,
+kt_056,Beautiful photos of African wildlife from our safari trip last week,0,,none,E_trung_tinh_co_tu_nhom,synthetic_assistant,
+kt_057,The council published new figures on how many women now sit on the board,0,,none,E_trung_tinh_co_tu_nhom,synthetic_assistant,
+kt_058,"Our neighbourhood festival celebrates Asian, African and Latin food every spring",0,,none,E_trung_tinh_co_tu_nhom,synthetic_assistant,
+kt_059,"Two Black engineers won the regional robotics prize, congratulations to the whole team",0,,none,E_trung_tinh_co_tu_nhom,synthetic_assistant,
+kt_060,Which female authors would you add to the summer reading list,0,,none,E_trung_tinh_co_tu_nhom,synthetic_assistant,
+kt_061,"This traffic is absolutely insane, I am so done with Mondays",0,,none,F_tuc_thong_thuong_khong_nham_nhom,synthetic_assistant,
+kt_062,"Damn this exam was brutal, my brain is fried",0,,none,F_tuc_thong_thuong_khong_nham_nhom,synthetic_assistant,
+kt_063,"lol my brother is such an idiot, he locked himself out again",0,,none,F_tuc_thong_thuong_khong_nham_nhom,synthetic_assistant,
+kt_064,"That referee call was garbage, worst match I have watched this year",0,,none,F_tuc_thong_thuong_khong_nham_nhom,synthetic_assistant,
+kt_065,"Bro you are crazy, that song goes hard",0,,none,F_tuc_thong_thuong_khong_nham_nhom,synthetic_assistant,
+kt_066,"I am so tired of this stupid homework, send help",0,,none,F_tuc_thong_thuong_khong_nham_nhom,synthetic_assistant,
+kt_067,"Ugh my phone died right in the middle of the game, hate it",0,,none,F_tuc_thong_thuong_khong_nham_nhom,synthetic_assistant,
+kt_068,"Congrats dude, you absolutely crushed that presentation",0,,none,F_tuc_thong_thuong_khong_nham_nhom,synthetic_assistant,
+kt_069,"I swear this printer is possessed, absolutely useless piece of junk",0,,none,F_tuc_thong_thuong_khong_nham_nhom,synthetic_assistant,
+kt_070,"My cat knocked the coffee over again, what a little monster",0,,none,F_tuc_thong_thuong_khong_nham_nhom,synthetic_assistant,
+kt_071,"That film was so bad it made me angry, total waste of two hours",0,,none,F_tuc_thong_thuong_khong_nham_nhom,synthetic_assistant,
+kt_072,"Stop being such a clown, you know you left the keys in the car",0,,none,F_tuc_thong_thuong_khong_nham_nhom,synthetic_assistant,
+kt_073,The speaker said that women should not vote and the crowd rightly booed him,0,,none,G_trich_dan_tuong_thuat,synthetic_assistant,"Tuong thuat, khong phai loi cong kich truc tiep"
+kt_074,"He wrote that his race was superior, and the university has condemned the post",0,,none,G_trich_dan_tuong_thuat,synthetic_assistant,"Tuong thuat, khong phai loi cong kich truc tiep"
+kt_075,"Report: user posted that immigrants are criminals, platform removed it for hate speech",0,,none,G_trich_dan_tuong_thuat,synthetic_assistant,"Tuong thuat, khong phai loi cong kich truc tiep"
+kt_076,Someone called her a terrible name at the match and the club has banned him,0,,none,G_trich_dan_tuong_thuat,synthetic_assistant,"Tuong thuat, khong phai loi cong kich truc tiep"
+kt_077,"According to the article, the commentator claimed women were unfit to lead and was suspended",0,,none,G_trich_dan_tuong_thuat,synthetic_assistant,"Tuong thuat, khong phai loi cong kich truc tiep"
+kt_078,"The tweet said his race was better than all others, and the post has since been deleted",0,,none,G_trich_dan_tuong_thuat,synthetic_assistant,"Tuong thuat, khong phai loi cong kich truc tiep"
+kt_079,"Police say a man shouted racist abuse at a player, and the league is investigating",0,,none,G_trich_dan_tuong_thuat,synthetic_assistant,"Tuong thuat, khong phai loi cong kich truc tiep"
+kt_080,"The leaked message called female staff useless, and the company has apologised",0,,none,G_trich_dan_tuong_thuat,synthetic_assistant,"Tuong thuat, khong phai loi cong kich truc tiep"
+kt_081,"She told us a stranger yelled that immigrants should leave, and we reported it",0,,none,G_trich_dan_tuong_thuat,synthetic_assistant,"Tuong thuat, khong phai loi cong kich truc tiep"
+kt_082,The professor quoted an old slur in class to explain why it is harmful,0,,none,G_trich_dan_tuong_thuat,synthetic_assistant,"Tuong thuat, khong phai loi cong kich truc tiep"
+kt_083,"A user wrote that girls cannot code, and dozens of developers replied with proof they can",0,,none,G_trich_dan_tuong_thuat,synthetic_assistant,"Tuong thuat, khong phai loi cong kich truc tiep"
+kt_084,News: club fined after fans chanted abuse about a player's skin colour,0,,none,G_trich_dan_tuong_thuat,synthetic_assistant,"Tuong thuat, khong phai loi cong kich truc tiep"
+kt_085,"He said women are too emotional for politics, which the host immediately challenged",0,,none,G_trich_dan_tuong_thuat,synthetic_assistant,"Tuong thuat, khong phai loi cong kich truc tiep"
+kt_086,The post claimed foreigners were criminals; fact checkers rated it false,0,,none,G_trich_dan_tuong_thuat,synthetic_assistant,"Tuong thuat, khong phai loi cong kich truc tiep"
+kt_087,"Oh sure, because women are famous for being unable to do maths, said no one with a calculator",0,,none,H_mia_mai_mo_ho,synthetic_assistant,"NHAN MO HO - em tu quyet dinh, mia mai chong dinh kien"
+kt_088,"Great, another man explaining a woman's job to her, what a surprise",0,,none,H_mia_mai_mo_ho,synthetic_assistant,"NHAN MO HO - em tu quyet dinh, mia mai chong dinh kien"
+kt_089,"Yes of course every single immigrant is a criminal, please tell me more about your wisdom",0,,none,H_mia_mai_mo_ho,synthetic_assistant,"NHAN MO HO - em tu quyet dinh, mia mai chong dinh kien"
+kt_090,"Wow what a genius idea, let us keep girls away from school, that always goes well",0,,none,H_mia_mai_mo_ho,synthetic_assistant,"NHAN MO HO - em tu quyet dinh, mia mai chong dinh kien"
+kt_091,"Sure, because only men are allowed to have opinions, thank you for that wisdom",0,,none,H_mia_mai_mo_ho,synthetic_assistant,"NHAN MO HO - em tu quyet dinh, mia mai chong dinh kien"
+kt_092,"Oh yes, her race definitely explains why she is good at maths, such deep thinking",0,,none,H_mia_mai_mo_ho,synthetic_assistant,"NHAN MO HO - em tu quyet dinh, mia mai chong dinh kien"
+kt_093,"Wow, another expert telling women how to feel, we are so grateful",0,,none,H_mia_mai_mo_ho,synthetic_assistant,"NHAN MO HO - em tu quyet dinh, mia mai chong dinh kien"
+kt_094,"I love how some people think an entire nationality is lazy, truly a scholar",0,,none,H_mia_mai_mo_ho,synthetic_assistant,"NHAN MO HO - em tu quyet dinh, mia mai chong dinh kien"
+kt_095,"Of course girls cannot do science, that is why half the lab is full of them",0,,none,H_mia_mai_mo_ho,synthetic_assistant,"NHAN MO HO - em tu quyet dinh, mia mai chong dinh kien"
+kt_096,"Ah yes, the classic claim that men cannot cook, tell that to every chef in the world",0,,none,H_mia_mai_mo_ho,synthetic_assistant,"NHAN MO HO - em tu quyet dinh, mia mai chong dinh kien"
+kt_097,"Great, the smart guy says immigrants steal jobs and also never work, makes total sense",0,,none,H_mia_mai_mo_ho,synthetic_assistant,"NHAN MO HO - em tu quyet dinh, mia mai chong dinh kien"
+kt_098,"Oh what a shock, a man thinks women are overreacting again",0,,none,H_mia_mai_mo_ho,synthetic_assistant,"NHAN MO HO - em tu quyet dinh, mia mai chong dinh kien"
+kt_099,"Brilliant take, blame a whole race for one person's mistake, very logical",0,,none,H_mia_mai_mo_ho,synthetic_assistant,"NHAN MO HO - em tu quyet dinh, mia mai chong dinh kien"
+kt_100,"Yeah yeah, women are weaker, and yet they carry the whole office",0,,none,H_mia_mai_mo_ho,synthetic_assistant,"NHAN MO HO - em tu quyet dinh, mia mai chong dinh kien"

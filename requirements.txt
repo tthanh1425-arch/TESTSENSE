@@ -1,20 +1,27 @@
-# TextSense — Shared Python Dependencies (Notebook + Local Web App)
-# Python 3.12.x (Windows 64-bit)
+# TextSense — Python Dependencies (Python 3.12, scikit-learn 1.9.1)
+# ==============================================================================
+# 1. THU VIEN BAT BUOC (Required — du de chay toan bo Master_Project.ipynb che do CSV & Web App)
+# ==============================================================================
 pandas==3.1.2
 numpy==2.5.5
 scikit-learn==1.9.1
 imbalanced-learn==0.14.2
 joblib==1.6.0
-torch==2.15.0
-transformers==5.25.1
-safetensors==0.8.0
 matplotlib==3.11.2
 seaborn==0.13.2
-wordcloud==1.9.6
-pyodbc==5.5.0
-SQLAlchemy==2.1.9
 openpyxl==3.1.5
-pytest==9.2.0
 jsonschema>=4.23.0
 ipykernel>=6.29.0
 nbconvert>=7.16.0
+pytest==9.2.0
+
+# ==============================================================================
+# 2. THU VIEN TUY CHON (Optional — notebook tu dong bo qua co thong bao neu thieu)
+#    Cai them neu muon chay BiLSTM, RoBERTa, WordCloud hoac SQL Server:
+# ==============================================================================
+# wordcloud==1.9.6
+# torch==2.15.0
+# transformers==5.25.1
+# safetensors==0.8.0
+# pyodbc==5.5.0
+# SQLAlchemy==2.1.9

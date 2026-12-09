@@ -290,7 +290,7 @@ def test_gd7_api_predict_model_info_and_parity():
             assert info['external_evaluation']['samples_evaluated'] == 5588
             assert round(info['decision_threshold']['value'], 6) == 0.188112
 
-        # Direct active engine vs /api/predict parity + implicit bias detection
+        # Direct primary engine (best_model.joblib) vs /api/predict parity
         samples = [
             'Have a wonderful day everyone!',
             'Women should not be hired for engineering jobs because they are too emotional.',
@@ -304,11 +304,12 @@ def test_gd7_api_predict_model_info_and_parity():
             assert body['success'] is True
             assert body['prediction'] == expected_row['predicted_label']
             assert abs(body['probability'] - expected_row['probability']) < 1e-6
+            assert abs(body['threshold'] - 0.18811216011696025) < 1e-9
             assert body['processing_time'] >= 0
-        if app_predict.is_roberta_available():
-            assert direct_rows[0]['predicted_label'] == 0
-            assert direct_rows[1]['predicted_label'] == 1
-            assert direct_rows[2]['predicted_label'] == 1
+            if app_predict.is_roberta_available():
+                assert body['secondary_opinion']['is_primary'] is False
+        assert direct_rows[0]['predicted_label'] == 0
+        assert direct_rows[2]['predicted_label'] == 1
 
         # Batch /api/predict
         resp, data = send(base + '/api/predict', json.dumps({'texts': samples}).encode('utf-8'), 'application/json')
@@ -653,9 +654,8 @@ def test_gd8_explanation_content_type_and_model_card_parity():
     card = json.loads((ROOT / '01_TRAIN_MODEL/model_card.json').read_text(encoding='utf-8'))
     assert len(card.get('model_comparison_validation', [])) >= 5
     assert card.get('content_type_model', {}).get('selected_model')
-    assert card['external_evaluation'].get('subset_origin_gender_normal', {}).get('samples_evaluated') == 3364
+    assert card['external_evaluation'].get('subset_origin_gender_normal', {}).get('samples') == 3001
     html = (ROOT / '03_GIAO_DIEN/web/index.html').read_text(encoding='utf-8')
-    assert 'profanity-mask-toggle' in html
     assert 'result-explanation' in html
     assert 'mi-comparison-tbody' in html
 
@@ -710,6 +710,42 @@ def test_sql_server_live_integration_opt_in():
                 cur.execute('DELETE FROM dbo.PredictionBatches WHERE UserID = ?', (uid,))
                 cur.execute('DELETE FROM dbo.Users WHERE UserID = ?', (uid,))
             conn.commit()
+
+
+def test_secondary_opinion_roberta_available_and_unavailable(monkeypatch):
+    """Verify secondary RoBERTa opinion when available and clean hiding when unavailable (primary LR-L1 unchanged)."""
+    import predict as app_predict
+
+    sample = 'Women are not fit for leadership'
+    html = (ROOT / '03_GIAO_DIEN/web/index.html').read_text(encoding='utf-8')
+    js = (ROOT / '03_GIAO_DIEN/web/app.js').read_text(encoding='utf-8')
+    assert 'id="result-secondary-opinion"' in html
+    assert 'result-secondary-opinion' in js and 'Ý kiến tham khảo (RoBERTa' in js
+
+    # Case 1: RoBERTa unavailable -> primary LR-L1 still runs, secondary_opinion is None
+    monkeypatch.setattr(app_predict, 'is_roberta_available', lambda *a, **k: False)
+    res_off = web.infer_comment(sample)
+    assert res_off['code'] == 0
+    assert abs(res_off['threshold'] - 0.18811216011696025) < 1e-9
+    assert res_off['secondary_opinion'] is None
+
+    # Case 2: RoBERTa available (mocked) -> primary LR-L1 stays 0, secondary_opinion reports 1 with is_primary=False
+    fake_sec = [{
+        'model_name': 'RoBERTa Hate Speech (Dynabench-R4)',
+        'is_primary': False,
+        'role': 'Ý kiến tham khảo thứ hai (không phải kết luận chính)',
+        'predicted_label': 1,
+        'label_name': 'Phân biệt chủng tộc/giới tính',
+        'probability': 0.9997,
+        'threshold': 0.5,
+        'status': 'ok',
+    }]
+    monkeypatch.setattr(web, 'predict_secondary_opinion', lambda texts, **kw: fake_sec)
+    res_on = web.infer_comment(sample)
+    assert res_on['code'] == 0
+    assert res_on['secondary_opinion'] is not None
+    assert res_on['secondary_opinion']['is_primary'] is False
+    assert res_on['secondary_opinion']['predicted_label'] == 1
 
 
 if __name__ == '__main__':

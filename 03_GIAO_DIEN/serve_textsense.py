@@ -59,6 +59,7 @@ from predict import (
     predict,
     predict_active,
     predict_content_types,
+    predict_secondary_opinion,
     vietnamese_warning,
 )
 
@@ -71,12 +72,13 @@ METRICS_PATH = MODEL_CARD_PATH
 DEFAULT_HOST = os.environ.get('TEXTSENSE_HOST', '127.0.0.1').strip() or '127.0.0.1'
 DEFAULT_PORT = int(os.environ.get('PORT') or os.environ.get('TEXTSENSE_PORT', '8502'))
 FRIENDLY_LABELS = {
-    0: 'Chưa phát hiện: Chưa phát hiện dấu hiệu phản cảm theo ngưỡng',
-    1: 'Cần xem xét: Có dấu hiệu phản cảm',
+    0: 'Không phân biệt (normal): Chưa phát hiện dấu hiệu phân biệt chủng tộc/giới tính theo ngưỡng',
+    1: 'Phân biệt chủng tộc/giới tính: Cần xem xét',
 }
 MODERATION_NOTICE = (
-    'TextSense là công cụ hỗ trợ phát hiện nội dung có khả năng mang tính phân biệt chủng tộc hoặc giới tính. '
-    'Xác suất dự đoán chưa được hiệu chuẩn và chỉ mang tính tham khảo hỗ trợ kiểm duyệt, không thay thế đánh giá của con người.'
+    'TextSense sử dụng mô hình chính Logistic Regression L1 (best_model.joblib, ngưỡng 0,1881) hỗ trợ phát hiện '
+    'nội dung phân biệt chủng tộc hoặc giới tính (tiếng Anh). Xác suất dự đoán chưa được hiệu chuẩn và chỉ mang tính '
+    'tham khảo hỗ trợ kiểm duyệt viên con người, không thay thế quyết định của con người.'
 )
 _MODEL_LOAD_ERROR: str | None = None
 _MODEL_PRELOAD_TIME: float | None = None
@@ -1045,6 +1047,12 @@ def infer_comment(input_value: str) -> dict:
             content_type = ct_list[0] if ct_list else None
         except Exception:
             content_type = None
+    secondary_opinion = None
+    try:
+        _sec_list = predict_secondary_opinion([text])
+        secondary_opinion = _sec_list[0] if _sec_list else None
+    except Exception:
+        secondary_opinion = None
     processing_time = round(time.perf_counter() - t0, 6)
     return {
         'label': final_label,
@@ -1053,6 +1061,7 @@ def infer_comment(input_value: str) -> dict:
         'detection_status': FRIENDLY_LABELS[final_code],
         'content_type': content_type,
         'explanation': explanation,
+        'secondary_opinion': secondary_opinion,
         'text': text,
         'status': 'ok',
         'probability': float(probability) if probability is not None else None,
@@ -1473,6 +1482,12 @@ class TextSenseHandler(BaseHTTPRequestHandler):
                     expl = explain_prediction(get_model_path(), text_stripped)
                 except Exception:
                     expl = None
+                sec_op = None
+                try:
+                    _sec_list = predict_secondary_opinion([text_stripped])
+                    sec_op = _sec_list[0] if _sec_list else None
+                except Exception:
+                    sec_op = None
                 proc_time = round(time.perf_counter() - t0, 6)
                 self._json(200, {
                     'success': True,
@@ -1480,6 +1495,7 @@ class TextSenseHandler(BaseHTTPRequestHandler):
                     'label': FRIENDLY_LABELS[code],
                     'content_type': ct_info,
                     'explanation': expl,
+                    'secondary_opinion': sec_op,
                     'probability': row.get('probability'),
                     'threshold': row.get('threshold'),
                     'processing_time': proc_time,
@@ -1806,11 +1822,7 @@ class TextSenseHandler(BaseHTTPRequestHandler):
             model_loaded = False
             model_name = None
             threshold = None
-            if is_roberta_available():
-                model_loaded = True
-                model_name = 'RoBERTa Hate Speech (Dynabench-R4)'
-                threshold = ROBERTA_THRESHOLD
-            elif MODEL_PATH.is_file():
+            if MODEL_PATH.is_file():
                 try:
                     art = load_artifact(MODEL_PATH)
                     model_loaded = True
@@ -1818,12 +1830,22 @@ class TextSenseHandler(BaseHTTPRequestHandler):
                     threshold = art.get('threshold')
                 except Exception:
                     model_loaded = False
+            secondary_model = (
+                {
+                    'model_name': 'RoBERTa Hate Speech (Dynabench-R4)',
+                    'threshold': ROBERTA_THRESHOLD,
+                    'role': 'Ý kiến tham khảo thứ hai (không phải kết luận chính)',
+                }
+                if is_roberta_available()
+                else None
+            )
             self._json(200, {
                 'status': 'ok',
                 'model_present': MODEL_PATH.is_file(),
                 'model_loaded': model_loaded,
                 'model_name': model_name,
                 'threshold': threshold,
+                'secondary_model': secondary_model,
                 'model_card_present': MODEL_CARD_PATH.is_file(),
                 'offline_ready': model_loaded,
                 'task': MODEL_TASK,

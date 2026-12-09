@@ -23,7 +23,9 @@ env/
 .pytest_cache/
 .env
 .env.*
+!.env.example
 *.secret
+_backup_*/
 
 # OS / IDE / Logs
 .DS_Store
