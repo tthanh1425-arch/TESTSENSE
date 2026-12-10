@@ -700,6 +700,17 @@
       "Ghi chú": "Transformer bên ngoài (ý kiến tham khảo thứ hai)"
     },
     {
+      "Model": "MLPClassifier (TF-IDF)",
+      "Score type": "predict_proba",
+      "Threshold (Val F1-opt)": 0.2761,
+      "PR-AUC": 0.558,
+      "ROC-AUC": 0.809,
+      "F1": 0.56,
+      "Precision": 0.5484,
+      "Recall": 0.5721,
+      "Ghi chú": "Đối chứng mạng nơ-ron đa tầng (5-fold CV, chỉ trên Val)"
+    },
+    {
       "Model": "BiLSTM (PyTorch CPU)",
       "Score type": "sigmoid_prob",
       "Threshold (Val F1-opt)": 0.5136,

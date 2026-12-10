@@ -386,7 +386,7 @@ fetch('/api/model-info')
     for (const row of cmpRows) {
       const tr = document.createElement('tr');
       tr.append(
-        appendText('td', '', row.model || row.name || '-'),
+        appendText('td', '', row.Model || row.model || row.model_name || row.name || '-'),
         appendText('td', '', row.F1 != null ? pct(row.F1) : '-'),
         appendText('td', '', row.Precision != null ? pct(row.Precision) : '-'),
         appendText('td', '', row.Recall != null ? pct(row.Recall) : '-'),
