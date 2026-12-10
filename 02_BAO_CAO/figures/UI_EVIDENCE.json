@@ -1,5 +1,5 @@
 {
-  "captured_at": "2026-12-10T10:55:20+07:00",
+  "captured_at": "2026-12-10T15:49:09+07:00",
   "app_url": "http://127.0.0.1:8502",
   "file_hashes_sha256": {
     "03_GIAO_DIEN/predict.py": "17474f7862eeaecfc1d591f58901d76d26ac0f2bacc0c0e92cbe37eed872af1a",
@@ -47,32 +47,17 @@
     },
     {
       "file": "ui_5_2a_phan_tich_don_duong.png",
-      "sha256": "a085f265b260e5b809c17e1f71e3777458476c3446d1dcf12f643befa3acc330",
-      "captured_at": "2026-12-10T10:55:14+07:00",
-      "size_bytes": 706711,
-      "page": "Phân tích văn bản (nhãn 1)",
-      "input_text": "You stupid racist trash get out of here",
-      "observed": {
-        "title": "Phân biệt chủng tộc/giới tính: Cần xem xét",
-        "content_type": "Nhóm nội dung gợi ý: Phân biệt chủng tộc (race)",
-        "confidence": "Xác suất dự đoán (chưa hiệu chuẩn): 48.46%",
-        "meta_line": "Ngưỡng quyết định: 0.1881 (18.81%) · Thời gian xử lý: 110.44 ms",
-        "secondary_opinion": "Ý kiến tham khảo (RoBERTa — không phải kết luận chính): Không phân biệt (normal) (p = 0.0001, ngưỡng 0.50)"
-      }
+      "sha256": "83755bb0d8faa75e65f730e9b8bc0ded18d712f25a3ac9fbe34e6e5b17971de4",
+      "captured_at": "2026-12-10T15:49:07+07:00",
+      "sample_text": "You stupid racist trash get out of here",
+      "observed_preview": "{'resultVisible': True, 'title': 'Phân biệt chủng tộc/giới tính: Cần xem xét', 'conf': 'Xác suất dự đoán (chưa hiệu chuẩn): 48.46%', 'meta': 'Ngưỡng quyết định: 0.1881 (18.81%) · Thời gian xử lý: 6150.38 ms', 'secHidden': False, 'secSummary': 'RoBERTa: có thể khác ⓘ', 'secDetailHidden': True, 'secMeta': 'Nhãn tham khảo: Không phân biệt · p = 0.0001 · ngưỡng 0,50'}"
     },
     {
       "file": "ui_5_2b_phan_tich_don_am.png",
-      "sha256": "204d766385a4bcfd1e987efce24ff4a3a05f052fad22408f5b8b4a47a8f53873",
-      "captured_at": "2026-12-10T10:55:16+07:00",
-      "size_bytes": 704217,
-      "page": "Phân tích văn bản (nhãn 0)",
-      "input_text": "Black history month exhibit opens at the city museum this weekend",
-      "observed": {
-        "title": "Không phân biệt (normal): Chưa phát hiện dấu hiệu phân biệt chủng tộc/giới tính theo ngưỡng",
-        "confidence": "Xác suất dự đoán (chưa hiệu chuẩn): 12.10%",
-        "meta_line": "Ngưỡng quyết định: 0.1881 (18.81%) · Thời gian xử lý: 57.75 ms",
-        "secondary_opinion": "Ý kiến tham khảo (RoBERTa — không phải kết luận chính): Không phân biệt (normal) (p = 0.0001, ngưỡng 0.50)"
-      }
+      "sha256": "39e86749222003b82f6cf7262877d24d029cef2986565bf2f333307adab0b8f6",
+      "captured_at": "2026-12-10T15:49:09+07:00",
+      "sample_text": "Black history month exhibit opens at the city museum this weekend",
+      "observed_preview": "{'resultVisible': True, 'title': 'Không phân biệt: Chưa phát hiện dấu hiệu phân biệt chủng tộc/giới tính theo ngưỡng', 'conf': 'Xác suất dự đoán (chưa hiệu chuẩn): 12.10%', 'meta': 'Ngưỡng quyết định: 0.1881 (18.81%) · Thời gian xử lý: 61.91 ms', 'secHidden': False, 'secSummary': 'RoBERTa: đồng ý ✓', 'secDetailHidden': True, 'secMeta': 'Nhãn tham khảo: Không phân biệt · p = 0.0001 · ngưỡng 0,50'}"
     },
     {
       "file": "ui_5_3_phan_tich_tep.png",
@@ -97,6 +82,25 @@
         "Baseline từ khóa Q3b (K=25)"
       ],
       "observed_preview": "Models in comparison table: Logistic Regression L1 (locked), SVC (RBF), LinearSVC, Logistic Regression L2, Random Forest, Baseline từ khóa Q3b (K=25)"
+    },
+    {
+      "file": "ui_5_2c_roberta_chi_tiet.png",
+      "sha256": "d4ca402052915ffbffd50e2b1b7c745943ccbb290a739b94ff32ee3cdfe63d1d",
+      "captured_at": "2026-12-10T15:49:08+07:00",
+      "sample_text": "You stupid racist trash get out of here (expanded)",
+      "observed_preview": "{'secDetailHidden': False, 'secExpanded': 'true', 'secMeta': 'Nhãn tham khảo: Không phân biệt · p = 0.0001 · ngưỡng 0,50', 'secNote': 'Mô hình tham khảo, hiểu ngữ nghĩa nhưng chỉ nhận diện công kích nhắm vào nhóm được bảo vệ; không phải kết luận chính.'}"
     }
-  ]
+  ],
+  "web_files_sha256": {
+    "03_GIAO_DIEN/predict.py": "17474f7862eeaecfc1d591f58901d76d26ac0f2bacc0c0e92cbe37eed872af1a",
+    "03_GIAO_DIEN/serve_textsense.py": "87f51e931f9b6e6feac0dff5efc2e70cfee0581dd527f585bee6d844833591ac",
+    "03_GIAO_DIEN/web/app.js": "cda6ceab2e06843f14f99fb3935a3785f04bacb4e80ac8a88371a1d5d4418d2d",
+    "03_GIAO_DIEN/web/index.html": "901660ce6a85a28fb1b355c041b87b11097979ae01122c4e25cf657542c9ff70",
+    "03_GIAO_DIEN/web/style.css": "d697a50be9b2f3829138ad47d00596a9c7e7d4554b8843244227cb24247376f4"
+  },
+  "roberta_display_modes": {
+    "agree": "RoBERTa: đồng ý ✓",
+    "disagree": "RoBERTa: có thể khác ⓘ",
+    "unavailable": "hidden"
+  }
 }
