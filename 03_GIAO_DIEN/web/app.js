@@ -74,8 +74,8 @@ syncProfanityControls();
 
 const outcomes = {
   nonnegative: {
-    title: 'Không phân biệt (normal): Chưa phát hiện dấu hiệu phân biệt chủng tộc/giới tính',
-    detail: 'Chưa phát hiện dấu hiệu phân biệt chủng tộc hoặc giới tính.',
+    title: 'Không phân biệt: Chưa phát hiện dấu hiệu phân biệt chủng tộc/giới tính',
+    detail: '',
     alt: 'Chim xanh xòe cánh.'
   },
   negative: {
@@ -128,6 +128,7 @@ for (const link of document.querySelectorAll('[data-nav], [data-goto]')) {
   });
 }
 
+let sqlServerConfigured = true;
 // ---------- Health & Model Info ----------
 async function refreshHealth() {
   const pill = byId('model-state');
@@ -135,6 +136,7 @@ async function refreshHealth() {
   try {
     const res = await fetch('/api/health');
     const data = await res.json();
+    sqlServerConfigured = Boolean(data.sql_server?.configured);
     const sqlOk = Boolean(data.sql_server?.available);
     const isCloudHost = Boolean(API_BASE) || !['127.0.0.1', 'localhost', ''].includes(location.hostname);
     if (data.model_present && sqlOk) {
@@ -628,7 +630,7 @@ function showClassification(payload, origin = 'single', rowNumber = 0) {
       explBox.hidden = true;
     }
   }
-  byId('history-warning').hidden = origin !== 'single' || payload.history_saved !== false;
+  byId('history-warning').hidden = origin !== 'single' || !sqlServerConfigured || payload.history_saved !== false;
   byId('entry').hidden = true;
   resultBox.hidden = false;
   const anim = ++resultAnimation;

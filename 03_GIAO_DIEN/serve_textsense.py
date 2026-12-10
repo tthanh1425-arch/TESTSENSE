@@ -72,7 +72,7 @@ METRICS_PATH = MODEL_CARD_PATH
 DEFAULT_HOST = os.environ.get('TEXTSENSE_HOST', '127.0.0.1').strip() or '127.0.0.1'
 DEFAULT_PORT = int(os.environ.get('PORT') or os.environ.get('TEXTSENSE_PORT', '8502'))
 FRIENDLY_LABELS = {
-    0: 'Không phân biệt (normal): Chưa phát hiện dấu hiệu phân biệt chủng tộc/giới tính theo ngưỡng',
+    0: 'Không phân biệt: Chưa phát hiện dấu hiệu phân biệt chủng tộc/giới tính',
     1: 'Phân biệt chủng tộc/giới tính: Cần xem xét',
 }
 MODERATION_NOTICE = (
