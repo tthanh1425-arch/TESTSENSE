@@ -720,7 +720,7 @@ def test_secondary_opinion_roberta_available_and_unavailable(monkeypatch):
     html = (ROOT / '03_GIAO_DIEN/web/index.html').read_text(encoding='utf-8')
     js = (ROOT / '03_GIAO_DIEN/web/app.js').read_text(encoding='utf-8')
     assert 'id="result-secondary-opinion"' in html
-    assert 'result-secondary-opinion' in js and 'Ý kiến tham khảo (RoBERTa' in js
+    assert 'result-secondary-opinion' in js
 
     # Case 1: RoBERTa unavailable -> primary LR-L1 still runs, secondary_opinion is None
     monkeypatch.setattr(app_predict, 'is_roberta_available', lambda *a, **k: False)

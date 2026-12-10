@@ -74,13 +74,13 @@ syncProfanityControls();
 
 const outcomes = {
   nonnegative: {
-    title: 'Không phân biệt (normal): Chưa phát hiện dấu hiệu phân biệt chủng tộc/giới tính theo ngưỡng',
-    detail: 'Xác suất dự đoán từ mô hình chính Logistic Regression L1 thấp hơn ngưỡng 0,1881. Lưu ý: nhãn 0 vẫn có thể chứa từ thô tục thông thường không nhắm chủng tộc/giới tính.',
+    title: 'Không phân biệt (normal): Chưa phát hiện dấu hiệu phân biệt chủng tộc/giới tính',
+    detail: 'Chưa phát hiện dấu hiệu phân biệt chủng tộc hoặc giới tính.',
     alt: 'Chim xanh xòe cánh.'
   },
   negative: {
     title: 'Phân biệt chủng tộc/giới tính: Cần xem xét',
-    detail: 'Xác suất dự đoán từ mô hình chính Logistic Regression L1 đạt hoặc vượt ngưỡng 0,1881. Đề nghị người kiểm duyệt xem xét ngữ cảnh thực tế trước khi quyết định.',
+    detail: 'Nội dung có dấu hiệu phân biệt chủng tộc hoặc giới tính. Đề nghị xem xét ngữ cảnh thực tế trước khi quyết định.',
     alt: 'Chim xanh cau mày.'
   }
 };
@@ -576,46 +576,17 @@ function showClassification(payload, origin = 'single', rowNumber = 0) {
     : (typeof payload.decision_threshold === 'number' ? payload.decision_threshold : 0.188112);
 
   if (confEl) {
-    if (probVal !== null) {
-      confEl.textContent = `Xác suất dự đoán (chưa hiệu chuẩn): ${(probVal * 100).toFixed(2)}%`;
-      confEl.hidden = false;
-    } else if (typeof payload.decision_score === 'number') {
-      confEl.textContent = 'Điểm quyết định: ' + payload.decision_score.toFixed(4);
-      confEl.hidden = false;
-    } else {
-      confEl.textContent = '';
-      confEl.hidden = true;
-    }
+    confEl.textContent = '';
+    confEl.hidden = true;
   }
-  if (probBarWrap && probFill && probThr && metaLine) {
-    if (probVal !== null) {
-      const pctClamped = Math.max(0, Math.min(100, probVal * 100));
-      const thrPct = Math.max(0, Math.min(100, thrVal * 100));
-      probFill.style.width = pctClamped.toFixed(1) + '%';
-      probFill.dataset.flagged = String(probVal >= thrVal);
-      probThr.style.left = thrPct.toFixed(2) + '%';
-      const timeText = typeof payload.processing_time === 'number'
-        ? ` · Thời gian xử lý: ${(payload.processing_time * 1000).toFixed(2)} ms`
-        : '';
-      metaLine.textContent = `Ngưỡng quyết định: ${thrVal.toFixed(4)} (${thrPct.toFixed(2)}%)${timeText}`;
-      probBarWrap.hidden = false;
-    } else {
-      probBarWrap.hidden = true;
-    }
+  if (probBarWrap) {
+    probBarWrap.hidden = true;
   }
-  byId('result-detail').textContent = payload.confidence_explanation || classification.detail;
+  byId('result-detail').textContent = classification.detail;
   const secEl = byId('result-secondary-opinion');
   if (secEl) {
-    const sec = payload.secondary_opinion;
-    if (sec && sec.status === 'ok' && typeof sec.probability === 'number') {
-      const secLabel = sec.label_name || (sec.predicted_label === 1 ? 'Phân biệt chủng tộc/giới tính' : 'Không phân biệt (normal)');
-      const secThr = typeof sec.threshold === 'number' ? sec.threshold.toFixed(2) : '0.50';
-      secEl.textContent = `Ý kiến tham khảo (RoBERTa — không phải kết luận chính): ${secLabel} (p = ${sec.probability.toFixed(4)}, ngưỡng ${secThr})`;
-      secEl.hidden = false;
-    } else {
-      secEl.textContent = '';
-      secEl.hidden = true;
-    }
+    secEl.textContent = '';
+    secEl.hidden = true;
   }
   const ts = payload.analyzed_at ? new Date(payload.analyzed_at) : new Date();
   byId('result-timestamp').textContent = ts.toLocaleString('vi-VN');
@@ -651,7 +622,7 @@ function showClassification(payload, origin = 'single', rowNumber = 0) {
         chip.dataset.rawScore = scoreStr;
         explChips.append(chip);
       }
-      if (explNote) explNote.textContent = payload.explanation?.note || 'Trọng số TF-IDF + Logistic Regression minh họa từ khóa ảnh hưởng.';
+      if (explNote) explNote.textContent = 'Các từ khóa ảnh hưởng chính đến kết quả phân tích.';
       explBox.hidden = false;
     } else {
       explBox.hidden = true;
