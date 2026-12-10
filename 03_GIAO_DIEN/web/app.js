@@ -29,13 +29,48 @@ const formatBytes = (n) => n >= 1048576
   ? (n / 1048576).toLocaleString('vi-VN', { maximumFractionDigits: 2 }) + ' MB'
   : (n / 1024).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' KB';
 
-// Che từ nhạy cảm theo quy tắc che_tu_nhay_cam (chữ cái đầu + dấu *)
+// Tùy chọn che từ nhạy cảm trên giao diện (mặc định tắt để đọc nguyên văn; người dùng tự bật khi cần)
 const SENSITIVE_TERMS_RE = /\b(niggers?|niggas?|bitch(?:es)?|fuck(?:ing|ed|ers?|s)?|shit(?:ty|hole)?|whores?|sluts?|cunts?|faggots?|fags?|retards?|retarded|dicks?|puss(?:y|ies)|assholes?|ass|hoes?|kikes?|spics?|chinks?|coons?|wetback|beaner|muzzies?|raghead|towelhead|dykes?|trann(?:y|ies)|bastard|cock|twat|skank|dumbass|motherfuck(?:er|ing)|bullshit|negro(?:es)?|crackers?|whitey|redneck|hillbilly|paki|gook|zipperhead|kys)\b/gi;
+let maskProfanityEnabled = localStorage.getItem('textsense_mask_profanity') === 'true';
 function maskProfanity(text) {
-  return String(text ?? '').replace(SENSITIVE_TERMS_RE, (m) => m[0] + '*'.repeat(Math.max(m.length - 1, 1)));
+  const raw = String(text ?? '');
+  if (!maskProfanityEnabled) return raw;
+  return raw.replace(SENSITIVE_TERMS_RE, (m) => m[0] + '*'.repeat(Math.max(m.length - 1, 1)));
 }
 
-function syncProfanityControls() {}
+function applyMaskToVisibleText() {
+  const quoteEl = byId('result-quote');
+  if (quoteEl && quoteEl.dataset.rawText != null) {
+    quoteEl.textContent = maskProfanity(quoteEl.dataset.rawText);
+  }
+  const chipsBox = byId('result-explanation-chips');
+  if (chipsBox) {
+    for (const chip of chipsBox.children) {
+      if (chip.dataset.rawTerm != null) {
+        chip.textContent = `${maskProfanity(chip.dataset.rawTerm)} (${chip.dataset.rawScore || ''})`;
+      }
+    }
+  }
+  for (const td of document.querySelectorAll('[data-raw-snippet]')) {
+    const masked = maskProfanity(td.dataset.rawSnippet || '');
+    td.textContent = masked.length > 90 ? masked.slice(0, 90) + '…' : masked;
+  }
+}
+
+function syncProfanityControls() {
+  const toggle = byId('mask-profanity-toggle');
+  if (!toggle) return;
+  toggle.checked = maskProfanityEnabled;
+  if (!toggle.dataset.bound) {
+    toggle.dataset.bound = '1';
+    toggle.addEventListener('change', () => {
+      maskProfanityEnabled = Boolean(toggle.checked);
+      localStorage.setItem('textsense_mask_profanity', maskProfanityEnabled ? 'true' : 'false');
+      applyMaskToVisibleText();
+    });
+  }
+}
+syncProfanityControls();
 
 const outcomes = {
   nonnegative: {
@@ -188,9 +223,12 @@ async function loadRecentPreview() {
     items.forEach((row, idx) => {
       const tr = document.createElement('tr');
       tr.append(appendText('td', '', String(idx + 1)));
-      const masked = maskProfanity(row.input_text || '');
+      const rawInput = row.input_text || '';
+      const masked = maskProfanity(rawInput);
       const snippet = masked.length > 90 ? masked.slice(0, 90) + '…' : masked;
-      tr.append(appendText('td', '', snippet));
+      const tdSnippet = appendText('td', '', snippet);
+      tdSnippet.dataset.rawSnippet = rawInput;
+      tr.append(tdSnippet);
 
       const tdRes = document.createElement('td');
       const isNeg = row.predicted_label === 1;
@@ -582,7 +620,9 @@ function showClassification(payload, origin = 'single', rowNumber = 0) {
   const ts = payload.analyzed_at ? new Date(payload.analyzed_at) : new Date();
   byId('result-timestamp').textContent = ts.toLocaleString('vi-VN');
   renderSentenceBreakdown(payload.sentence_analysis);
-  byId('result-quote').textContent = maskProfanity(payload.text);
+  const quoteEl = byId('result-quote');
+  quoteEl.dataset.rawText = payload.text || '';
+  quoteEl.textContent = maskProfanity(payload.text);
   const ctEl = byId('result-content-type');
   if (ctEl) {
     if (payload.content_type && payload.content_type.label) {
@@ -601,11 +641,14 @@ function showClassification(payload, origin = 'single', rowNumber = 0) {
     if (terms.length > 0) {
       for (const item of terms.slice(0, 8)) {
         const sign = Number(item.contribution || 0) >= 0 ? '+' : '';
+        const scoreStr = `${sign}${Number(item.contribution || 0).toFixed(2)}`;
         const chip = appendText(
           'span',
           Number(item.contribution || 0) >= 0 ? 'badge badge-neg' : 'badge badge-nonneg',
-          `${maskProfanity(item.term)} (${sign}${Number(item.contribution || 0).toFixed(2)})`
+          `${maskProfanity(item.term)} (${scoreStr})`
         );
+        chip.dataset.rawTerm = item.term || '';
+        chip.dataset.rawScore = scoreStr;
         explChips.append(chip);
       }
       if (explNote) explNote.textContent = payload.explanation?.note || 'Trọng số TF-IDF + Logistic Regression minh họa từ khóa ảnh hưởng.';

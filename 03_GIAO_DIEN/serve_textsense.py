@@ -1305,11 +1305,11 @@ class TextSenseHandler(BaseHTTPRequestHandler):
         for item in extra_origins.split(','):
             if item.strip():
                 allowed.add(item.strip().rstrip('/'))
+        origin = (self.headers.get('Origin') or '').strip().rstrip('/')
         sec_fetch = self.headers.get('Sec-Fetch-Site', '').strip().lower()
-        if sec_fetch == 'cross-site':
+        if sec_fetch == 'cross-site' and (not origin or origin not in allowed):
             return False
-        origin = self.headers.get('Origin')
-        if origin and origin.rstrip('/') not in allowed:
+        if origin and origin not in allowed:
             return False
         referer = self.headers.get('Referer')
         if referer:
