@@ -1,0 +1,129 @@
+{
+  "captured_at": "2026-12-10T09:00:37+07:00",
+  "app_url": "http://127.0.0.1:8502",
+  "viewport": {
+    "width": 1440,
+    "height": 900,
+    "device_scale_factor": 2
+  },
+  "git_commit": "8a84d07287118157d08149d2806ac417fa121990",
+  "file_hashes_sha256": {
+    "03_GIAO_DIEN/predict.py": "17474f7862eeaecfc1d591f58901d76d26ac0f2bacc0c0e92cbe37eed872af1a",
+    "03_GIAO_DIEN/serve_textsense.py": "11f30a983444bc91e85272319d4e8da60383f331c9eea319f3440f6654b6317b",
+    "03_GIAO_DIEN/web/app.js": "0a8aa09b0304bb2af21596c66768bd6c9c5a1237b50d1d6e1d19e2775af234a6",
+    "03_GIAO_DIEN/web/index.html": "617299176dc6a5aaaeacddcd73609673ed4a858da023e765ee18e960fbd8277e",
+    "01_TRAIN_MODEL/outputs/best_model.joblib": "fdfe4c2e33913b1e4eaed452755ada71624d49575bd60ba87c8f6c0aa2aa487f",
+    "01_TRAIN_MODEL/outputs/type_model.joblib": "8ae6df43091ef98f9f793e504caf713dedc4db37524ceddf8bccae182a88d1e9"
+  },
+  "api_health": {
+    "status": "ok",
+    "model_present": true,
+    "model_loaded": true,
+    "model_name": "Logistic Regression L1",
+    "threshold": 0.18811216011696025,
+    "secondary_model": {
+      "model_name": "RoBERTa Hate Speech (Dynabench-R4)",
+      "threshold": 0.5,
+      "role": "Ý kiến tham khảo thứ hai (không phải kết luận chính)"
+    },
+    "model_card_present": true,
+    "offline_ready": true,
+    "task": "binary",
+    "sql_server": {
+      "configured": true,
+      "available": true,
+      "database": "HateXplainDB",
+      "schema_ready": true,
+      "message": "Đã kết nối SQL Server (HateXplainDB); đăng nhập, lịch sử và phản hồi đã sẵn sàng."
+    },
+    "history_storage": "SQL Server",
+    "label_names": {
+      "0": "Không phân biệt (normal): Chưa phát hiện dấu hiệu phân biệt chủng tộc/giới tính theo ngưỡng",
+      "1": "Phân biệt chủng tộc/giới tính: Cần xem xét"
+    }
+  },
+  "roberta_loaded": true,
+  "screenshots": [
+    {
+      "file": "ui_5_1_trang_chu.png",
+      "sha256": "d36c33a09f4d0eeb2b5c1102911aad7bcd4048b71f7a4d26d597ec7ce5638d27",
+      "captured_at": "2026-12-10T09:00:25+07:00",
+      "size_bytes": 827278,
+      "page": "Trang chủ",
+      "observed": {
+        "status_badge": "Hệ thống sẵn sàng",
+        "hero_title": "Phát hiện nội dung phân biệt chủng tộc và phân biệt giới tính",
+        "labels": [
+          "Có dấu hiệu phân biệt",
+          "Không phát hiện dấu hiệu phân biệt"
+        ]
+      }
+    },
+    {
+      "file": "ui_5_2a_phan_tich_don_duong.png",
+      "sha256": "5578e7ae4280cd2c9bfdce0d24cbcd707ab373fa41b7b209ece2463ccf8ed292",
+      "captured_at": "2026-12-10T09:00:28+07:00",
+      "size_bytes": 707010,
+      "page": "Phân tích văn bản (nhãn 1)",
+      "input_text": "You stupid racist trash get out of here",
+      "observed": {
+        "title": "Phân biệt chủng tộc/giới tính: Cần xem xét",
+        "content_type": "Nhóm nội dung gợi ý: Phân biệt chủng tộc (race)",
+        "confidence": "Xác suất dự đoán (chưa hiệu chuẩn): 48.46%",
+        "meta_line": "Ngưỡng quyết định: 0.1881 (18.81%) · Thời gian xử lý: 82.78 ms",
+        "detail": "Xác suất dự đoán từ mô hình chính Logistic Regression L1 đạt hoặc vượt ngưỡng 0,1881. Đề nghị người kiểm duyệt xem xét ngữ cảnh thực tế trước khi quyết định.",
+        "secondary_opinion": "Ý kiến tham khảo (RoBERTa — không phải kết luận chính): Không phân biệt (normal) (p = 0.0001, ngưỡng 0.50)",
+        "chips": [],
+        "history_warning": null
+      }
+    },
+    {
+      "file": "ui_5_2c_y_kien_roberta.png",
+      "sha256": "90cbd1871d42305c431f4358d5c714c3c09c267a95c3e91e99c4afded874a300",
+      "captured_at": "2026-12-10T09:00:29+07:00",
+      "size_bytes": 688166,
+      "page": "Ý kiến tham khảo (RoBERTa)",
+      "input_text": "You stupid racist trash get out of here",
+      "observed": {
+        "secondary_opinion": "Ý kiến tham khảo (RoBERTa — không phải kết luận chính): Không phân biệt (normal) (p = 0.0001, ngưỡng 0.50)"
+      }
+    },
+    {
+      "file": "ui_5_2b_phan_tich_don_am.png",
+      "sha256": "2487d7c9f17e44a137453d1494e7afd6448d0ffa4d867f2480665d8dabe32ec4",
+      "captured_at": "2026-12-10T09:00:31+07:00",
+      "size_bytes": 703757,
+      "page": "Phân tích văn bản (nhãn 0)",
+      "input_text": "Black history month exhibit opens at the city museum this weekend",
+      "observed": {
+        "title": "Không phân biệt (normal): Chưa phát hiện dấu hiệu phân biệt chủng tộc/giới tính theo ngưỡng",
+        "content_type": null,
+        "confidence": "Xác suất dự đoán (chưa hiệu chuẩn): 12.10%",
+        "meta_line": "Ngưỡng quyết định: 0.1881 (18.81%) · Thời gian xử lý: 54.18 ms",
+        "secondary_opinion": "Ý kiến tham khảo (RoBERTa — không phải kết luận chính): Không phân biệt (normal) (p = 0.0001, ngưỡng 0.50)",
+        "chips": []
+      }
+    },
+    {
+      "file": "ui_5_3_phan_tich_tep.png",
+      "sha256": "db288ad0748581c450f690d6c76750464d28d53b51ad7a4d86c5d43aa952dc02",
+      "captured_at": "2026-12-10T09:00:35+07:00",
+      "size_bytes": 482345,
+      "page": "Phân tích tệp dữ liệu (tweets_demo.csv)",
+      "file_uploaded": "00_DU_LIEU/demo/tweets_demo.csv",
+      "observed": {
+        "ok": true,
+        "text_preview": "Kết quả phân tích tệp dữ liệu\n\ntweets_demo.csv · Cột \"tweet\" · 100/100 dòng hợp lệ\n\nXuất CSV\nXuất Excel\nXem thống kê →\nTổng số dòng đầu vào\n100\nSố dòng hợp lệ\n100\nPhân tích thành công\n100\nBỏ qua / không hợp lệ\n0\nCó nội dung tiêu cực (1)\n31\nKhông phát hiện tiêu cực (0)\n69\nChi tiết từng dòng kết quả\nTất cả nhãn\nCó nội dung tiêu cực (1)\nKhông phát hiện tiêu cực (0)\nBỏ qua / không hợp lệ\nSTT tăng dần\nSTT giảm dần\nTiêu cực trước\nKhông tiêu cực trước\nĐi\nSTT\tNội dung bình luận\tKết quả phân tích\tThao tác\n1\talways that one cunt you just fucking hate\tPhân biệt chủng tộc/giới tính: Cần xem xét\tXem chi ti"
+      }
+    },
+    {
+      "file": "ui_5_4_trang_mo_hinh.png",
+      "sha256": "0ba6138cb139a3ac6fd191f84f786f2579a8c583c086d77ee201193735afb0cb",
+      "captured_at": "2026-12-10T09:00:37+07:00",
+      "size_bytes": 640951,
+      "page": "Trang Mô hình",
+      "observed_preview": "Thông tin mô hình (Model Card)\n\nToàn bộ chỉ số và giới hạn được đọc trực tiếp từ model_card.json.\n\nKiến trúc & Cấu hình\nMô hình: Logistic Regression L1 (1.1.0-audit-locked)\nThuật toán: scikit-learn Pipeline (TfidfVectorizer + LogisticRegression L1) (C=2, liblinear, TF-IDF [1,2], max_features=10.000)\nBộ dữ liệu huấn luyện: HateXplain (Twitter subset, non-Gab, binary race/gender scope, deduplicated) — Train: 4.997, Val: 1.071, Test: 1.071\nNgưỡng quyết định: 0.188112 (18.81%) (chọn trên Validation,"
+    }
+  ],
+  "railway_status": "Chờ người dùng push bản mới lên Railway (chưa chụp ui_5_5_railway.png, không dùng ảnh Railway cũ)."
+}

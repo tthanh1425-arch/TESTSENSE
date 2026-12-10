@@ -1,0 +1,171 @@
+{
+  "run_started_at": "2026-12-10T08:50:40+07:00",
+  "run_finished_at": "2026-12-10T08:56:54+07:00",
+  "notebook": "01_TRAIN_MODEL/Master_Project.ipynb",
+  "figures": [
+    {
+      "file": "fig_2_2_thong_ke_mo_ta.png",
+      "sha256": "aa2c1e9effd33bf040007c21b5b8613f014884943278c6decca9efb7b14314f4",
+      "created_at": "2026-12-10T08:50:53+07:00",
+      "cell_index": 19,
+      "size_bytes": 163911
+    },
+    {
+      "file": "fig_2_3_top_tu_log_odds.png",
+      "sha256": "bd12a0cf672ca5aff100b7b3f0b8609c0b25cb56e139b16e9dc55ca54352fc97",
+      "created_at": "2026-12-10T08:50:55+07:00",
+      "cell_index": 20,
+      "size_bytes": 146488
+    },
+    {
+      "file": "fig_2_4_kmeans.png",
+      "sha256": "37ba497992acc087febf2997c496723fe52f448057332dc72793ad2ec3cc0534",
+      "created_at": "2026-12-10T08:50:59+07:00",
+      "cell_index": 21,
+      "size_bytes": 138702
+    },
+    {
+      "file": "fig_3_1_can_bang_du_lieu.png",
+      "sha256": "2e5d419f8c6b8f02d5ce310eb7d87dddd5dabead4f396392e2a77d86b98a4679",
+      "created_at": "2026-12-10T08:51:05+07:00",
+      "cell_index": 34,
+      "size_bytes": 98302
+    },
+    {
+      "file": "fig_4_1_he_so_l1_so_bo.png",
+      "sha256": "d950732bafab90a23910404042712107ad7e3d72134e7ea977038754ee55310e",
+      "created_at": "2026-12-10T08:51:06+07:00",
+      "cell_index": 36,
+      "size_bytes": 103462
+    },
+    {
+      "file": "fig_4_1b_he_so_l1_da_khoa.png",
+      "sha256": "ddcbef3907d27b773637738a0c133433bf79fd95de627acdea059bea90dd8c6f",
+      "created_at": "2026-12-10T08:51:07+07:00",
+      "cell_index": 36,
+      "size_bytes": 105296
+    },
+    {
+      "file": "fig_4_2_bilstm.png",
+      "sha256": "a2ba0a129b46754dcd5020f0052e3ecb8d254f18b1f923c4bcbe8d4bec3713da",
+      "created_at": "2026-12-10T08:52:03+07:00",
+      "cell_index": 40,
+      "size_bytes": 150349
+    },
+    {
+      "file": "fig_4_4_cm_so_bo.png",
+      "sha256": "cfd21957d1c722d11def8217f5a390cfaf6bb1fec0b8a4c266096a0b5aed7ff5",
+      "created_at": "2026-12-10T08:52:05+07:00",
+      "cell_index": 41,
+      "size_bytes": 135984
+    },
+    {
+      "file": "fig_4_3_so_sanh_so_bo.png",
+      "sha256": "10cf4c0c8c8fcda868fc4d30ccd3e67e55f054ea393a64e17a43647c9e003210",
+      "created_at": "2026-12-10T08:52:05+07:00",
+      "cell_index": 41,
+      "size_bytes": 78476
+    },
+    {
+      "file": "fig_4_5_pr_curve.png",
+      "sha256": "6a7c7c7d6cb3e5c2c722f9a092ea9a79d640d3a170812c7649b145a4c788930a",
+      "created_at": "2026-12-10T08:52:53+07:00",
+      "cell_index": 45,
+      "size_bytes": 171410
+    },
+    {
+      "file": "fig_4_6b_cm_nguong_toi_uu.png",
+      "sha256": "a418fee74997c041c382d0f40fd093240279ada5022b304c480bf16d01f9069c",
+      "created_at": "2026-12-10T08:52:54+07:00",
+      "cell_index": 45,
+      "size_bytes": 88017
+    },
+    {
+      "file": "fig_4_6_nguong.png",
+      "sha256": "42e1c440a8625079007ae64499e842ac14a01afc5e3a162ea8352bf28607ee45",
+      "created_at": "2026-12-10T08:52:55+07:00",
+      "cell_index": 45,
+      "size_bytes": 150190
+    },
+    {
+      "file": "fig_4_7_cm_test.png",
+      "sha256": "241646f78cfd4a490f33dac0dc9fef17a6038de125c5907cdfbf1ee8c12c7f96",
+      "created_at": "2026-12-10T08:54:08+07:00",
+      "cell_index": 52,
+      "size_bytes": 58888
+    },
+    {
+      "file": "fig_4_8_loi_fp_fn_recall_nhom.png",
+      "sha256": "af0e8670839449b132a6bf158b286280596e78168583ae4d8f32d1f66097af78",
+      "created_at": "2026-12-10T08:54:12+07:00",
+      "cell_index": 53,
+      "size_bytes": 192119
+    },
+    {
+      "file": "fig_4_9_mlma_recall_target.png",
+      "sha256": "4ef18ec7399125e721fe690e57abe946748b37a5a357af3b364ffe7896c6c9b6",
+      "created_at": "2026-12-10T08:54:21+07:00",
+      "cell_index": 58,
+      "size_bytes": 75330
+    },
+    {
+      "file": "fig_4_11_chuyen_mien.png",
+      "sha256": "a20c14c7efd1c31ab7fed9eb9b7a5893b29c2618b5e91d02b7b3c2d0326c9007",
+      "created_at": "2026-12-10T08:56:53+07:00",
+      "cell_index": 67,
+      "size_bytes": 96020
+    },
+    {
+      "file": "fig_4_10_so_sanh_10_mo_hinh.png",
+      "sha256": "9a420393f7ad0ec6a2fbc1ea28ff88c4bfd3d216dc46286b76e52b48ea9e852e",
+      "created_at": "2026-12-10T08:56:53+07:00",
+      "cell_index": 69,
+      "size_bytes": 145794
+    }
+  ],
+  "ui_evidence": "02_BAO_CAO/figures/UI_EVIDENCE.json",
+  "ui_screenshots": [
+    {
+      "file": "ui_5_1_trang_chu.png",
+      "sha256": "d36c33a09f4d0eeb2b5c1102911aad7bcd4048b71f7a4d26d597ec7ce5638d27",
+      "created_at": "2026-12-10T09:00:25+07:00",
+      "size_bytes": 827278,
+      "evidence": "UI_EVIDENCE.json"
+    },
+    {
+      "file": "ui_5_2a_phan_tich_don_duong.png",
+      "sha256": "5578e7ae4280cd2c9bfdce0d24cbcd707ab373fa41b7b209ece2463ccf8ed292",
+      "created_at": "2026-12-10T09:00:28+07:00",
+      "size_bytes": 707010,
+      "evidence": "UI_EVIDENCE.json"
+    },
+    {
+      "file": "ui_5_2c_y_kien_roberta.png",
+      "sha256": "90cbd1871d42305c431f4358d5c714c3c09c267a95c3e91e99c4afded874a300",
+      "created_at": "2026-12-10T09:00:29+07:00",
+      "size_bytes": 688166,
+      "evidence": "UI_EVIDENCE.json"
+    },
+    {
+      "file": "ui_5_2b_phan_tich_don_am.png",
+      "sha256": "2487d7c9f17e44a137453d1494e7afd6448d0ffa4d867f2480665d8dabe32ec4",
+      "created_at": "2026-12-10T09:00:31+07:00",
+      "size_bytes": 703757,
+      "evidence": "UI_EVIDENCE.json"
+    },
+    {
+      "file": "ui_5_3_phan_tich_tep.png",
+      "sha256": "db288ad0748581c450f690d6c76750464d28d53b51ad7a4d86c5d43aa952dc02",
+      "created_at": "2026-12-10T09:00:35+07:00",
+      "size_bytes": 482345,
+      "evidence": "UI_EVIDENCE.json"
+    },
+    {
+      "file": "ui_5_4_trang_mo_hinh.png",
+      "sha256": "0ba6138cb139a3ac6fd191f84f786f2579a8c583c086d77ee201193735afb0cb",
+      "created_at": "2026-12-10T09:00:37+07:00",
+      "size_bytes": 640951,
+      "evidence": "UI_EVIDENCE.json"
+    }
+  ]
+}

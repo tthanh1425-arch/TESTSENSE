@@ -409,13 +409,13 @@
     "C": 2.0,
     "balance_method_selected_by_cv": "Khong can bang",
     "random_state": 42,
-    "legacy_metadata_note": "Artifact best_model.joblib retains legacy metadata backup_model_name=\"SVC (RBF)\" from initial export; left unmodified to preserve SHA-256 integrity. SVC (RBF) was later evaluated separately on Validation in T10."
+    "legacy_metadata_note": "Artifact best_model.joblib retains legacy metadata backup_model_name=\"SVC (RBF)\" from initial export; left unmodified to preserve SHA-256 integrity. SVC (RBF) was later evaluated separately on Validation in Câu 3c."
   },
   "decision_threshold": {
     "value": 0.18811216011696025,
     "rounded": 0.1881,
     "score_type": "predict_proba",
-    "selection_method": "Maximized F1 on HateXplain Validation set (GĐ5); locked before opening Test",
+    "selection_method": "Maximized F1 on HateXplain Validation set; locked before opening Test",
     "probability_calibration_status": "Uncalibrated (raw logistic regression probabilities; calibration not formally tested)"
   },
   "class_mapping": {
@@ -427,7 +427,7 @@
   "test_dataset_hash": "d51585762287327aeadb4b9bb63c43001af7a35f2e9c4dd25ac7903bb138859a",
   "python_version": "3.12.10",
   "sklearn_version": "1.9.1",
-  "training_date": "2026-12-09",
+  "training_date": "2026-12-10",
   "limitations": [
     "Trained only on English HateXplain tweets narrowed to race/gender targets; does not cover all hate speech types.",
     "Nhãn 0 (Không phân biệt) không đồng nghĩa với nội dung hoàn toàn lịch sự hoặc không chứa từ thô tục: ước lượng khoảng 33% mẫu nhãn 0 có chứa từ miệt thị hoặc chửi thề dựa trên phương pháp so khớp từ khóa (ước lượng tự động bằng từ khóa, không phải kiểm tra thủ công).",
@@ -620,7 +620,7 @@
       "F1": 0.6192,
       "Precision": 0.516,
       "Recall": 0.774,
-      "Ghi chu": "Mo hinh chinh thuc (best_model.joblib)"
+      "Ghi chú": "Mô hình chính thức (best_model.joblib)"
     },
     {
       "Model": "SVC (RBF)",
@@ -631,7 +631,7 @@
       "F1": 0.6073,
       "Precision": 0.5783,
       "Recall": 0.6394,
-      "Ghi chu": "T10 doi chung SVM phi tuyen (Val only)"
+      "Ghi chú": "Đối chứng SVM phi tuyến (chỉ trên Val)"
     },
     {
       "Model": "LinearSVC",
@@ -642,7 +642,7 @@
       "F1": 0.6047,
       "Precision": 0.5856,
       "Recall": 0.625,
-      "Ghi chu": "5-fold CV (Khong can bang)"
+      "Ghi chú": "5-fold CV (Không cân bằng)"
     },
     {
       "Model": "Logistic Regression L2",
@@ -653,7 +653,7 @@
       "F1": 0.6026,
       "Precision": 0.552,
       "Recall": 0.6635,
-      "Ghi chu": "5-fold CV (class_weight='balanced')"
+      "Ghi chú": "5-fold CV (class_weight='balanced')"
     },
     {
       "Model": "Random Forest",
@@ -664,10 +664,10 @@
       "F1": 0.5973,
       "Precision": 0.5641,
       "Recall": 0.6346,
-      "Ghi chu": "Doi chung mo hinh cay (5-fold CV, Val only)"
+      "Ghi chú": "Đối chứng mô hình cây (5-fold CV, chỉ trên Val)"
     },
     {
-      "Model": "Baseline tu khoa Q3b (K=25)",
+      "Model": "Baseline từ khóa Q3b (K=25)",
       "Score type": "keyword_match_count",
       "Threshold (Val F1-opt)": 1.0,
       "PR-AUC": 0.4312,
@@ -675,7 +675,7 @@
       "F1": 0.5875,
       "Precision": 0.4935,
       "Recall": 0.726,
-      "Ghi chu": "T8 doi chung tu khoa (K chon tren Val)"
+      "Ghi chú": "Đối chứng từ khóa Q3b (K chọn trên Val)"
     },
     {
       "Model": "ComplementNB",
@@ -686,7 +686,7 @@
       "F1": 0.5676,
       "Precision": 0.4375,
       "Recall": 0.8077,
-      "Ghi chu": "5-fold CV (RandomOverSampler)"
+      "Ghi chú": "5-fold CV (RandomOverSampler)"
     },
     {
       "Model": "RoBERTa (Dynabench-R4)",
@@ -697,7 +697,7 @@
       "F1": 0.5655,
       "Precision": 0.4632,
       "Recall": 0.726,
-      "Ghi chu": "Transformer ben ngoai (y kien tham khao thu hai)"
+      "Ghi chú": "Transformer bên ngoài (ý kiến tham khảo thứ hai)"
     },
     {
       "Model": "BiLSTM (PyTorch CPU)",
@@ -708,7 +708,7 @@
       "F1": 0.5573,
       "Precision": 0.462,
       "Recall": 0.7019,
-      "Ghi chu": "Hoc sau tuan tu (PyTorch CPU, Val F1-opt)"
+      "Ghi chú": "Học sâu tuần tự (PyTorch CPU, tối ưu F1 trên Val)"
     },
     {
       "Model": "Decision Tree",
@@ -719,7 +719,7 @@
       "F1": 0.5459,
       "Precision": 0.5,
       "Recall": 0.601,
-      "Ghi chu": "Doi chung mo hinh cay (5-fold CV, Val only)"
+      "Ghi chú": "Đối chứng mô hình cây (5-fold CV, chỉ trên Val)"
     }
   ]
 }
