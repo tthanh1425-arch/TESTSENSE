@@ -29,23 +29,58 @@ const formatBytes = (n) => n >= 1048576
   ? (n / 1048576).toLocaleString('vi-VN', { maximumFractionDigits: 2 }) + ' MB'
   : (n / 1024).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' KB';
 
-// Che từ nhạy cảm theo quy tắc che_tu_nhay_cam (chữ cái đầu + dấu *)
+// Tùy chọn che từ nhạy cảm trên giao diện (mặc định tắt để đọc nguyên văn; người dùng tự bật khi cần)
 const SENSITIVE_TERMS_RE = /\b(niggers?|niggas?|bitch(?:es)?|fuck(?:ing|ed|ers?|s)?|shit(?:ty|hole)?|whores?|sluts?|cunts?|faggots?|fags?|retards?|retarded|dicks?|puss(?:y|ies)|assholes?|ass|hoes?|kikes?|spics?|chinks?|coons?|wetback|beaner|muzzies?|raghead|towelhead|dykes?|trann(?:y|ies)|bastard|cock|twat|skank|dumbass|motherfuck(?:er|ing)|bullshit|negro(?:es)?|crackers?|whitey|redneck|hillbilly|paki|gook|zipperhead|kys)\b/gi;
+let maskProfanityEnabled = localStorage.getItem('textsense_mask_profanity') === 'true';
 function maskProfanity(text) {
-  return String(text ?? '').replace(SENSITIVE_TERMS_RE, (m) => m[0] + '*'.repeat(Math.max(m.length - 1, 1)));
+  const raw = String(text ?? '');
+  if (!maskProfanityEnabled) return raw;
+  return raw.replace(SENSITIVE_TERMS_RE, (m) => m[0] + '*'.repeat(Math.max(m.length - 1, 1)));
 }
 
-function syncProfanityControls() {}
+function applyMaskToVisibleText() {
+  const quoteEl = byId('result-quote');
+  if (quoteEl && quoteEl.dataset.rawText != null) {
+    quoteEl.textContent = maskProfanity(quoteEl.dataset.rawText);
+  }
+  const chipsBox = byId('result-explanation-chips');
+  if (chipsBox) {
+    for (const chip of chipsBox.children) {
+      if (chip.dataset.rawTerm != null) {
+        chip.textContent = `${maskProfanity(chip.dataset.rawTerm)} (${chip.dataset.rawScore || ''})`;
+      }
+    }
+  }
+  for (const td of document.querySelectorAll('[data-raw-snippet]')) {
+    const masked = maskProfanity(td.dataset.rawSnippet || '');
+    td.textContent = masked.length > 90 ? masked.slice(0, 90) + '…' : masked;
+  }
+}
+
+function syncProfanityControls() {
+  const toggle = byId('mask-profanity-toggle');
+  if (!toggle) return;
+  toggle.checked = maskProfanityEnabled;
+  if (!toggle.dataset.bound) {
+    toggle.dataset.bound = '1';
+    toggle.addEventListener('change', () => {
+      maskProfanityEnabled = Boolean(toggle.checked);
+      localStorage.setItem('textsense_mask_profanity', maskProfanityEnabled ? 'true' : 'false');
+      applyMaskToVisibleText();
+    });
+  }
+}
+syncProfanityControls();
 
 const outcomes = {
   nonnegative: {
-    title: 'Không phân biệt: Chưa phát hiện dấu hiệu phân biệt chủng tộc/giới tính theo ngưỡng',
-    detail: 'Xác suất dự đoán từ mô hình chính Logistic Regression L1 thấp hơn ngưỡng 0,1881. Lưu ý: nhãn 0 vẫn có thể chứa từ thô tục thông thường không nhắm chủng tộc/giới tính.',
+    title: 'Không phân biệt: Chưa phát hiện dấu hiệu phân biệt chủng tộc/giới tính',
+    detail: '',
     alt: 'Chim xanh xòe cánh.'
   },
   negative: {
     title: 'Phân biệt chủng tộc/giới tính: Cần xem xét',
-    detail: 'Xác suất dự đoán từ mô hình chính Logistic Regression L1 đạt hoặc vượt ngưỡng 0,1881. Đề nghị người kiểm duyệt xem xét ngữ cảnh thực tế trước khi quyết định.',
+    detail: 'Nội dung có dấu hiệu phân biệt chủng tộc hoặc giới tính. Đề nghị xem xét ngữ cảnh thực tế trước khi quyết định.',
     alt: 'Chim xanh cau mày.'
   }
 };
@@ -93,6 +128,7 @@ for (const link of document.querySelectorAll('[data-nav], [data-goto]')) {
   });
 }
 
+let sqlServerConfigured = true;
 // ---------- Health & Model Info ----------
 async function refreshHealth() {
   const pill = byId('model-state');
@@ -100,6 +136,7 @@ async function refreshHealth() {
   try {
     const res = await fetch('/api/health');
     const data = await res.json();
+    sqlServerConfigured = Boolean(data.sql_server?.configured);
     const sqlOk = Boolean(data.sql_server?.available);
     const isCloudHost = Boolean(API_BASE) || !['127.0.0.1', 'localhost', ''].includes(location.hostname);
     if (data.model_present && sqlOk) {
@@ -188,9 +225,12 @@ async function loadRecentPreview() {
     items.forEach((row, idx) => {
       const tr = document.createElement('tr');
       tr.append(appendText('td', '', String(idx + 1)));
-      const masked = maskProfanity(row.input_text || '');
+      const rawInput = row.input_text || '';
+      const masked = maskProfanity(rawInput);
       const snippet = masked.length > 90 ? masked.slice(0, 90) + '…' : masked;
-      tr.append(appendText('td', '', snippet));
+      const tdSnippet = appendText('td', '', snippet);
+      tdSnippet.dataset.rawSnippet = rawInput;
+      tr.append(tdSnippet);
 
       const tdRes = document.createElement('td');
       const isNeg = row.predicted_label === 1;
@@ -538,34 +578,13 @@ function showClassification(payload, origin = 'single', rowNumber = 0) {
     : (typeof payload.decision_threshold === 'number' ? payload.decision_threshold : 0.188112);
 
   if (confEl) {
-    if (probVal !== null) {
-      confEl.textContent = `Xác suất dự đoán (chưa hiệu chuẩn): ${(probVal * 100).toFixed(2)}%`;
-      confEl.hidden = false;
-    } else if (typeof payload.decision_score === 'number') {
-      confEl.textContent = 'Điểm quyết định: ' + payload.decision_score.toFixed(4);
-      confEl.hidden = false;
-    } else {
-      confEl.textContent = '';
-      confEl.hidden = true;
-    }
+    confEl.textContent = '';
+    confEl.hidden = true;
   }
-  if (probBarWrap && probFill && probThr && metaLine) {
-    if (probVal !== null) {
-      const pctClamped = Math.max(0, Math.min(100, probVal * 100));
-      const thrPct = Math.max(0, Math.min(100, thrVal * 100));
-      probFill.style.width = pctClamped.toFixed(1) + '%';
-      probFill.dataset.flagged = String(probVal >= thrVal);
-      probThr.style.left = thrPct.toFixed(2) + '%';
-      const timeText = typeof payload.processing_time === 'number'
-        ? ` · Thời gian xử lý: ${(payload.processing_time * 1000).toFixed(2)} ms`
-        : '';
-      metaLine.textContent = `Ngưỡng quyết định: ${thrVal.toFixed(4)} (${thrPct.toFixed(2)}%)${timeText}`;
-      probBarWrap.hidden = false;
-    } else {
-      probBarWrap.hidden = true;
-    }
+  if (probBarWrap) {
+    probBarWrap.hidden = true;
   }
-  byId('result-detail').textContent = payload.confidence_explanation || classification.detail;
+  byId('result-detail').textContent = classification.detail;
   const secEl = byId('result-secondary-opinion');
   const secToggle = byId('secondary-opinion-toggle');
   const secSummary = byId('secondary-opinion-summary');
@@ -614,7 +633,9 @@ function showClassification(payload, origin = 'single', rowNumber = 0) {
   const ts = payload.analyzed_at ? new Date(payload.analyzed_at) : new Date();
   byId('result-timestamp').textContent = ts.toLocaleString('vi-VN');
   renderSentenceBreakdown(payload.sentence_analysis);
-  byId('result-quote').textContent = maskProfanity(payload.text);
+  const quoteEl = byId('result-quote');
+  quoteEl.dataset.rawText = payload.text || '';
+  quoteEl.textContent = maskProfanity(payload.text);
   const ctEl = byId('result-content-type');
   if (ctEl) {
     if (payload.content_type && payload.content_type.label) {
@@ -633,20 +654,23 @@ function showClassification(payload, origin = 'single', rowNumber = 0) {
     if (terms.length > 0) {
       for (const item of terms.slice(0, 8)) {
         const sign = Number(item.contribution || 0) >= 0 ? '+' : '';
+        const scoreStr = `${sign}${Number(item.contribution || 0).toFixed(2)}`;
         const chip = appendText(
           'span',
           Number(item.contribution || 0) >= 0 ? 'badge badge-neg' : 'badge badge-nonneg',
-          `${maskProfanity(item.term)} (${sign}${Number(item.contribution || 0).toFixed(2)})`
+          `${maskProfanity(item.term)} (${scoreStr})`
         );
+        chip.dataset.rawTerm = item.term || '';
+        chip.dataset.rawScore = scoreStr;
         explChips.append(chip);
       }
-      if (explNote) explNote.textContent = payload.explanation?.note || 'Trọng số TF-IDF + Logistic Regression minh họa từ khóa ảnh hưởng.';
+      if (explNote) explNote.textContent = 'Các từ khóa ảnh hưởng chính đến kết quả phân tích.';
       explBox.hidden = false;
     } else {
       explBox.hidden = true;
     }
   }
-  byId('history-warning').hidden = origin !== 'single' || payload.history_saved !== false;
+  byId('history-warning').hidden = origin !== 'single' || !sqlServerConfigured || payload.history_saved !== false;
   byId('entry').hidden = true;
   resultBox.hidden = false;
   const anim = ++resultAnimation;
